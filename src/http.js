@@ -7,7 +7,7 @@
 
 import { INPUT_IMAGE_PATTERN, INPUT_TOO_LARGE_PATTERN, KNOWN_MODELS } from './config.js'
 import { QwenImageError, oversizeError } from './errors.js'
-import { sniffMediaType, sniffVideoType } from './media.js'
+import { looksLikeErrorPage, sniffMediaType, sniffVideoType } from './media.js'
 import { isAbortError, isNonBlankString } from './util.js'
 
 /** Resolve the transport at call time so a test stub or Host adapter wins over global fetch. */
@@ -211,7 +211,19 @@ export async function downloadImage(url, signal, maxBytes, fetchImpl) {
     }
     return { data, mediaType }
   }
-  const response = await fetchOf(fetchImpl)(url, { signal })
+  let response
+  try {
+    response = await fetchOf(fetchImpl)(url, { signal })
+  } catch (error) {
+    // A dropped connection is retryable while the result URL is still valid, so
+    // wrap it like the video download does instead of letting a raw TypeError
+    // escape the retry policy (which only knows this tool's own error codes).
+    if (isAbortError(error)) throw error
+    throw new QwenImageError(
+      'downloading the generated image failed before a response: ' + (error?.message ?? String(error)),
+      'QWEN_IMAGE_NETWORK',
+    )
+  }
   if (!response.ok) {
     throw new QwenImageError(
       'downloading the generated image failed with HTTP ' + response.status,
@@ -253,6 +265,11 @@ export async function downloadVideo(url, signal, maxBytes, fetchImpl) {
   const data = await readBodyLimited(response, maxBytes, 'the generated video', 'maxVideoBytes', 'QWEN_VIDEO_DOWNLOAD_TOO_LARGE')
   if (data.byteLength === 0) {
     throw new QwenImageError('the downloaded video was empty', 'QWEN_VIDEO_DOWNLOAD_FAILED')
+  }
+  // A CDN can answer 200 with an HTML/JSON error page; saving it as an MP4
+  // would look like a finished render, so refuse an obvious error body here.
+  if (looksLikeErrorPage(data)) {
+    throw new QwenImageError('downloading the generated video failed: the body looks like an error page, not a video', 'QWEN_VIDEO_DOWNLOAD_FAILED')
   }
   const header = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
   const mediaType = header.startsWith('video/') ? header : sniffVideoType(data) ?? 'video/mp4'

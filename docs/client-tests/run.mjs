@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..");
-const suites = ["apply.test.mjs", "render_basic.test.mjs", "actions_cred.test.mjs", "actions_misc.test.mjs", "actions_voice_diag_badge.test.mjs", "badge_provider.test.mjs", "badge_summary_equities.test.mjs", "edge.test.mjs", "budget_pause_status.test.mjs", "credits_precision.test.mjs", "models_visibility.test.mjs"];
+const suites = ["apply.test.mjs", "render_basic.test.mjs", "actions_cred.test.mjs", "actions_misc.test.mjs", "actions_voice_diag_badge.test.mjs", "badge_provider.test.mjs", "badge_summary_equities.test.mjs", "edge.test.mjs", "budget_pause_status.test.mjs", "credits_precision.test.mjs", "models_visibility.test.mjs", "i18n_parity.test.mjs", "a11y_redaction.test.mjs", "robustness_state.test.mjs"];
 let failed = 0;
 for (const suite of suites) {
   process.stdout.write("── " + suite + " ... ");

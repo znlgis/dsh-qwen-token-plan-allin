@@ -86,6 +86,10 @@ window.__ModuleLoader__.load({
     "charge.credits": "模型 Credits",
     "charge.budget": "月度预算已用尽",
     "charge.paused": "通道已暂停",
+    "refresh.scope.plan": "套餐额度",
+    "refresh.scope.equities": "Harness 权益",
+    "refresh.scope.serviceQuotas": "服务免费额度",
+    "refresh.scope.models": "模型目录",
     "charge.unknown": "计费来源未知",
     "tabs.overview": "概览",
     "tabs.credentials": "凭据",
@@ -282,7 +286,7 @@ window.__ModuleLoader__.load({
     "models.visibilityFailed": "模型显示设置保存失败",
     "models.empty": "当前目录中没有可显示的对话模型",
     "policy.title": "预算与策略",
-    "policy.desc": "默认免费额度优先、用尽即停；超额按量与暂停开关都需要你在这里显式操作。",
+    "policy.desc": "默认免费额度优先、用尽即停；超额按量、各权益月度预算与暂停开关都在这里生效。",
     "policy.harnessPolicy": "Harness 计费策略",
     "policy.freeOnly": "free-only（仅用免费额度）",
     "policy.allowOverage": "allow-overage（允许超额按量）",
@@ -330,6 +334,10 @@ window.__ModuleLoader__.load({
     "harness.reason.no-key": "等待 PAYG Key",
     "harness.reason.ok": "已就绪",
     "harness.reason.paused": "已暂停（pauseHarness）",
+    "harness.reason.none-mounted": "未挂载任何权益服务",
+    "harness.reason.team-unsupported": "团队版不支持 Harness 权益 MCP",
+    "harness.reason.plan-ineligible": "当前套餐不支持 Harness 权益",
+    "harness.reason.init-failed": "MCP 初始化失败",
     "harness.keyPresent": "PAYG Key 状态",
     "harness.keyMissing": "未配置 PAYG Key",
     "harness.noKeyHint": "请先在“凭据”页配置 sk-ws-（或旧 sk-）按量 Key，再刷新状态。",
@@ -480,6 +488,10 @@ window.__ModuleLoader__.load({
     "charge.credits": "Model Credits",
     "charge.budget": "Monthly budget exhausted",
     "charge.paused": "Channel paused",
+    "refresh.scope.plan": "plan quota",
+    "refresh.scope.equities": "Harness benefits",
+    "refresh.scope.serviceQuotas": "service free quotas",
+    "refresh.scope.models": "model catalog",
     "charge.unknown": "Unknown charge source",
     "tabs.overview": "Overview",
     "tabs.credentials": "Credentials",
@@ -724,6 +736,10 @@ window.__ModuleLoader__.load({
     "harness.reason.no-key": "Waiting for the PAYG key",
     "harness.reason.ok": "Ready",
     "harness.reason.paused": "Paused (pauseHarness)",
+    "harness.reason.none-mounted": "No benefit servers mounted",
+    "harness.reason.team-unsupported": "Harness benefit MCP is not available on team plans",
+    "harness.reason.plan-ineligible": "Current plan is not eligible for Harness benefits",
+    "harness.reason.init-failed": "MCP initialization failed",
     "harness.keyPresent": "PAYG key status",
     "harness.keyMissing": "PAYG key not configured",
     "harness.noKeyHint": "Configure the sk-ws- (or legacy sk-) PAYG key on the Credentials tab, then refresh status.",
@@ -884,16 +900,43 @@ window.__ModuleLoader__.load({
         });
       } catch (_) { return d.toISOString(); }
     }
+    // Sensitive field names and URL query parameters. Keep this list shared by the
+    // diagnostics export and the read-only custom MCP server list so a secret can
+    // never leak through `extraMcpServers[].url` or a nested URL-ish field.
+    var SENSITIVE_KEY_RE = /^(value|secret|apiKey|api_key|accessKeySecret|access_key_secret|accessKeyId|access_key_id|authorization|password|passwd|cookie|cookies|privateKey|private_key|clientSecret|client_secret|token|accessToken|access_token|refreshToken|refresh_token|idToken|id_token|headers)$/i;
+    var SENSITIVE_QUERY_RE = /([?&](?:key|api[_-]?key|access[_-]?key(?:_?(?:id|secret))?|secret|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|passwd|sig|signature|auth)=)[^&#\s]*/gi;
+    function redactUrlSecrets(value) {
+      if (typeof value !== "string" || value.indexOf("=") === -1) return value;
+      return value.replace(SENSITIVE_QUERY_RE, "$1[redacted]");
+    }
     function redactForExport(value, key) {
-      var sensitive = /^(value|secret|apiKey|api_key|accessKeySecret|access_key_secret|accessKeyId|access_key_id|authorization|password|token|headers)$/i;
-      if (key && sensitive.test(key)) return "[redacted]";
+      if (key && SENSITIVE_KEY_RE.test(key)) return "[redacted]";
       if (Array.isArray(value)) return value.map(function (item) { return redactForExport(item, ""); });
       if (value !== null && typeof value === "object") {
         var out = {};
         Object.keys(value).forEach(function (k) { out[k] = redactForExport(value[k], k); });
         return out;
       }
+      if (typeof value === "string") return redactUrlSecrets(value);
       return value;
+    }
+    function refreshScopeLabel(t, scope) {
+      var known = ["plan", "equities", "serviceQuotas", "models"];
+      return known.indexOf(scope) !== -1 ? t("refresh.scope." + scope) : String(scope);
+    }
+    function joinLocalized(items, lang) {
+      return items.join(lang === "zh" ? "、" : ", ");
+    }
+    // The Host has shipped both `dev.testedLive` (older contract/tests) and
+    // `dev.liveVerified` (lib/app.js). Prefer the explicit boolean, tolerate both.
+    function liveTestedFlag(dev) {
+      var d = obj(dev);
+      if (typeof d.testedLive === "boolean") return d.testedLive;
+      if (typeof d.liveVerified === "boolean") return d.liveVerified;
+      return null;
+    }
+    function isHttpUrl(value) {
+      return /^https?:\/\//i.test(str(value));
     }
 
     // ── Locale detection: ctx.locale → document <html lang> → navigator.language → zh ────────
@@ -1080,7 +1123,10 @@ window.__ModuleLoader__.load({
         var signal = controller ? controller.signal : undefined;
         var local = null;
         local = api.status(signal).then(function (data) {
-          if (disposed) return null;
+          // A request aborted by stop()/dispose() may still resolve if the fetch
+          // implementation ignores AbortSignal; never let that stale snapshot
+          // overwrite newer data.
+          if (disposed || (signal && signal.aborted)) return null;
           snapshot = { data: data, loading: false, error: null, updatedAt: Date.now(), stale: false };
           emit();
           return data;
@@ -1133,12 +1179,17 @@ window.__ModuleLoader__.load({
         count = Math.max(0, count - 1);
         if (count === 0) {
           if (timer !== null) { clearTimeout(timer); timer = null; }
+          // Detach the in-flight promise before aborting: a stop()+start() in the
+          // same tick (e.g. a quick remount) must start a fresh request instead of
+          // reusing the aborted one (which would leave the panel loading for 20 s).
+          inflight = null;
           if (controller && typeof controller.abort === "function") { try { controller.abort(); } catch (_) {} }
         }
       }
       function dispose() {
         disposed = true;
         count = 0;
+        inflight = null;
         if (timer !== null) { clearTimeout(timer); timer = null; }
         if (controller && typeof controller.abort === "function") { try { controller.abort(); } catch (_) {} }
         listeners.clear();
@@ -1333,9 +1384,8 @@ window.__ModuleLoader__.load({
     }
     var SOURCE_TONES = { gateway: "success", estimated: "warn", fallback: "brand", unknown: "", credential: "success", environment: "brand", alias: "warn", none: "" };
     var SOURCE_KEYS = ["gateway", "estimated", "fallback", "unknown", "credential", "environment", "alias", "none"];
-    var TOP_SOURCE_KEYS = ["gateway", "estimated", "fallback", "unknown"];
     function sourceLabel(t, source) {
-      return t("source." + (TOP_SOURCE_KEYS.indexOf(source) !== -1 ? source : "unknown"));
+      return t("source." + (SOURCE_KEYS.indexOf(source) !== -1 ? source : "unknown"));
     }
     function SourceChip(props) {
       var source = SOURCE_KEYS.indexOf(props.source) !== -1 ? props.source : "unknown";
@@ -1396,14 +1446,20 @@ window.__ModuleLoader__.load({
       var noticeState = React.useState(null);
       var notice = noticeState[0]; var setNotice = noticeState[1];
       var mountedRef = React.useRef(true);
+      var busyRef = React.useRef(false);
+      var inflightRef = React.useRef(null);
       React.useEffect(function () {
         mountedRef.current = true;
         return function () { mountedRef.current = false; };
       }, []);
       var run = React.useCallback(function (key, fn, okText) {
+        // Guard against a same-tick double click (state updates are async in React):
+        // reuse the in-flight promise instead of starting a second action.
+        if (busyRef.current && inflightRef.current) return inflightRef.current;
+        busyRef.current = true;
         setBusy(key);
         setNotice(null);
-        return Promise.resolve().then(fn).then(function (result) {
+        var chain = Promise.resolve().then(fn).then(function (result) {
           if (mountedRef.current) {
             var text = typeof okText === "function" ? okText(result) : okText;
             if (text) setNotice({ kind: "success", text: text });
@@ -1413,9 +1469,13 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setNotice({ kind: "error", text: errorText(err, t) });
           return undefined;
         }).then(function (result) {
+          busyRef.current = false;
+          inflightRef.current = null;
           if (mountedRef.current) setBusy("");
           return result;
         });
+        inflightRef.current = chain;
+        return chain;
       }, [t]);
       return { busy: busy, notice: notice, setNotice: setNotice, setBusy: setBusy, run: run };
     }
@@ -1521,7 +1581,7 @@ window.__ModuleLoader__.load({
       var providerRows = [
         { key: "provider", label: t("overview.provider"), value: str(provider.displayName) || str(provider.id) || "—" },
         { key: "registered", label: t("common.status"), value: provider.registered === true ? t("overview.registered") : t("overview.unregistered") },
-        { key: "models", label: t("overview.models"), value: fmtNum(provider.models, lang) + (provider.modelsHidden > 0 && provider.modelsAvailable > 0 ? " / " + fmtNum(provider.modelsAvailable, lang) + "（" + t("models.visibilityHidden", { n: fmtNum(provider.modelsHidden, lang) }) + "）" : "") },
+        { key: "models", label: t("overview.models"), value: fmtNum(provider.models, lang) + (provider.modelsHidden > 0 && provider.modelsAvailable > 0 ? " / " + fmtNum(provider.modelsAvailable, lang) + " · " + t("models.visibilityHidden", { n: fmtNum(provider.modelsHidden, lang) }) : "") },
         { key: "site", label: t("overview.site"), value: str(provider.site) || "—" },
         { key: "endpoint", label: t("overview.endpoint"), value: str(provider.endpoint) || "—" }
       ];
@@ -1684,10 +1744,14 @@ window.__ModuleLoader__.load({
       var auth = obj(status.auth);
       var login = obj(auth.login);
       var consoleCred = obj(creds.console);
+      var policy = obj(status.policy);
       var authMissing = status.auth === null || status.auth === undefined;
       var unsupportedState = React.useState(false);
       var loginUnsupported = unsupportedState[0]; var setLoginUnsupported = unsupportedState[1];
-      var unsupported = loginUnsupported || authMissing || str(login.error) === "not-available" || auth.available === false || status.consoleAuth === false || consoleCred.available === false;
+      // The Host reports consoleAuth=false as `credentials.console.enabled === false`
+      // (lib/app.js) and `policy.consoleEnabled === false`; honour those up front so
+      // the panel shows "Not enabled" instead of offering a sign-in that always fails.
+      var unsupported = loginUnsupported || authMissing || str(login.error) === "not-available" || auth.available === false || status.consoleAuth === false || consoleCred.available === false || consoleCred.enabled === false || policy.consoleEnabled === false;
       var authMode = str(auth.mode) || str(consoleCred.mode) || "none";
       var modeLabel = authMode === "oauth" ? t("creds.consoleModeOauth") : (authMode === "aksk" ? t("creds.consoleModeAksk") : t("creds.consoleModeNone"));
       var pending = login.pending === true;
@@ -1800,7 +1864,9 @@ window.__ModuleLoader__.load({
           H("p", { className: "qtpa-help" }, t("creds.consoleDefaultOff")),
           unsupported ? H("p", { className: "qtpa-notice qtpa-notice-warn", role: "status" }, t("creds.consoleUnsupported")) : null,
           pending ? H("p", { className: "qtpa-notice qtpa-notice-info", role: "status" }, t("creds.loginPending")) : null,
-          loginUrl ? H("p", { className: "qtpa-help" }, t("creds.loginUrl") + ": ", H("a", { href: loginUrl, target: "_blank", rel: "noreferrer noopener", className: "qtpa-btn qtpa-btn-link qtpa-btn-sm" }, t("creds.loginOpen"))) : null,
+          loginUrl ? (isHttpUrl(loginUrl)
+            ? H("p", { className: "qtpa-help" }, t("creds.loginUrl") + ": ", H("a", { href: loginUrl, target: "_blank", rel: "noreferrer noopener", className: "qtpa-btn qtpa-btn-link qtpa-btn-sm" }, t("creds.loginOpen")))
+            : H("p", { className: "qtpa-help" }, t("creds.loginUrl") + ": " + loginUrl)) : null,
           (loginError && loginError !== "not-available") ? H("p", { className: "qtpa-error-text", role: "alert" }, loginError) : null,
           H("div", { className: "qtpa-row" },
             H("button", { type: "button", className: "qtpa-btn qtpa-btn-primary", disabled: !!action.busy || pending || unsupported, onClick: startLogin },
@@ -1848,12 +1914,14 @@ window.__ModuleLoader__.load({
       var hiddenCount = allModels.length - enabledCount;
       var visibilityBusyState = React.useState(false);
       var visibilityBusy = visibilityBusyState[0]; var setVisibilityBusy = visibilityBusyState[1];
+      var visibilityBusyRef = React.useRef(false);
       var visibilityNoticeState = React.useState(null);
       var visibilityNotice = visibilityNoticeState[0]; var setVisibilityNotice = visibilityNoticeState[1];
       var aliveRef = React.useRef(true);
       React.useEffect(function () { aliveRef.current = true; return function () { aliveRef.current = false; }; }, []);
       var saveModels = function (patch, successText) {
-        if (visibilityBusy) return;
+        if (visibilityBusy || visibilityBusyRef.current) return;
+        visibilityBusyRef.current = true;
         setVisibilityBusy(true);
         setVisibilityNotice(null);
         api.saveModels(patch).then(function (res) {
@@ -1862,7 +1930,7 @@ window.__ModuleLoader__.load({
           setVisibilityNotice({ kind: "success", text: successText || t("models.visibilityDone") });
         }).catch(function (err) {
           if (aliveRef.current) setVisibilityNotice({ kind: "error", text: errorText(err, t) });
-        }).then(function () { if (aliveRef.current) setVisibilityBusy(false); });
+        }).then(function () { visibilityBusyRef.current = false; if (aliveRef.current) setVisibilityBusy(false); });
       };
       var toggleModel = function (id, nextEnabled) { saveModels({ id: id, enabled: nextEnabled === true }); };
       var rows = [
@@ -2103,7 +2171,20 @@ window.__ModuleLoader__.load({
       var paygConfigured = obj(creds.payg).configured === true;
       var keyPresent = typeof mcp.keyPresent === "boolean" ? mcp.keyPresent : paygConfigured;
       var reason = str(mcp.reason);
-      var reasonKey = reason === "off" ? "harness.reason.off" : (reason === "paused" ? "harness.reason.paused" : (reason === "no-manager" ? "harness.reason.no-manager" : (reason === "no-key" ? "harness.reason.no-key" : (reason === "ok" ? "harness.reason.ok" : ""))));
+      var HARNESS_REASON_KEYS = {
+        "off": "harness.reason.off",
+        "paused": "harness.reason.paused",
+        "no-manager": "harness.reason.no-manager",
+        "missing-key": "harness.reason.no-key",
+        "no-key": "harness.reason.no-key",
+        "mounted": "harness.reason.ok",
+        "ok": "harness.reason.ok",
+        "none-mounted": "harness.reason.none-mounted",
+        "team-unsupported": "harness.reason.team-unsupported",
+        "plan-ineligible": "harness.reason.plan-ineligible",
+        "init-failed": "harness.reason.init-failed"
+      };
+      var reasonKey = Object.prototype.hasOwnProperty.call(HARNESS_REASON_KEYS, reason) ? HARNESS_REASON_KEYS[reason] : "";
       var enabled = mcp.enabled === true ? "yes" : (mcp.enabled === false ? "no" : "unknown");
       var serverMode = str(mcp.toolLoading) === "eager" ? "eager" : "on-demand";
       var modeState = React.useState(serverMode);
@@ -2118,7 +2199,7 @@ window.__ModuleLoader__.load({
       var customRaw = mcp.customServers || mcp.extraServers || status.extraMcpServers || obj(status.policy).extraMcpServers;
       var customList = arr(customRaw).map(function (entry) {
         var c = obj(entry);
-        var url = str(c.url).replace(/([?&](?:key|api_key|apiKey|token|access_token)=)[^&]*/gi, "$1[redacted]");
+        var url = redactUrlSecrets(str(c.url));
         return { name: str(c.name) || str(c.service) || "—", url: url || "—", paid: c.paid === true, enabled: c.enabled !== false, budget: c.budget };
       });
       var infoRows = [
@@ -2211,7 +2292,14 @@ window.__ModuleLoader__.load({
       }, [serverImage, serverVideo]);
       var imageOptions = withCurrent(imageModels, image || serverImage);
       var videoOptions = withCurrent(videoModels, video || serverVideo);
-      var markDirty = function () { dirtyRef.current = true; setDirty(true); };
+      // Derive "unsaved changes" from the values instead of only setting a flag:
+      // selecting a different model and then switching back clears the dirty marker
+      // (and lets future server updates sync into the form again).
+      var syncDirty = function (nextImage, nextVideo) {
+        var next = nextImage !== serverImage || nextVideo !== serverVideo;
+        dirtyRef.current = next;
+        setDirty(next);
+      };
       var saveDefaults = function (event) {
         if (event && typeof event.preventDefault === "function") event.preventDefault();
         if (busy || typeof props.saveConfig !== "function") return;
@@ -2225,9 +2313,9 @@ window.__ModuleLoader__.load({
       };
       var renderSelect = function (id, value, options, setValue, labelText) {
         var input = options.length
-          ? H("select", { id: id, className: "qtpa-input", value: value, disabled: busy, onChange: function (event) { markDirty(); setValue(event && event.target ? event.target.value : ""); } },
+          ? H("select", { id: id, className: "qtpa-input", value: value, disabled: busy, onChange: function (event) { setValue(event && event.target ? event.target.value : ""); } },
               options.map(function (model) { return H("option", { key: model, value: model }, model); }))
-          : H("input", { id: id, type: "text", className: "qtpa-input", value: value, disabled: busy, placeholder: "—", onChange: function (event) { markDirty(); setValue(event && event.target ? event.target.value : ""); } });
+          : H("input", { id: id, type: "text", className: "qtpa-input", value: value, disabled: busy, placeholder: "—", onChange: function (event) { setValue(event && event.target ? event.target.value : ""); } });
         return H("label", { className: "qtpa-label", htmlFor: id },
           H("span", { className: "qtpa-label-text" }, labelText),
           input
@@ -2251,8 +2339,8 @@ window.__ModuleLoader__.load({
           H("form", { className: "qtpa-stack", style: { gap: 10 }, onSubmit: saveDefaults, noValidate: true },
             H(Section, { title: t("media.defaults") },
               H("div", { className: "qtpa-stack", style: { gap: 8 } },
-                renderSelect(uid + "-image", image, imageOptions, setImage, t("media.defaultImageModel")),
-                renderSelect(uid + "-video", video, videoOptions, setVideo, t("media.defaultVideoModel"))
+                renderSelect(uid + "-image", image, imageOptions, function (next) { setImage(next); syncDirty(next, video); }, t("media.defaultImageModel")),
+                renderSelect(uid + "-video", video, videoOptions, function (next) { setVideo(next); syncDirty(image, next); }, t("media.defaultVideoModel"))
               ),
               H("p", { className: "qtpa-help" }, t("media.defaultsHint")),
               H("div", { className: "qtpa-row" },
@@ -2393,6 +2481,7 @@ window.__ModuleLoader__.load({
       var copy = function () {
         Promise.resolve(copyText(exportText)).then(function (ok) { setCopied(ok ? "ok" : "fail"); });
       };
+      var testedLive = liveTestedFlag(dev);
       return H(FRAGMENT, null,
         H(Section, { title: t("diagnostics.title"), desc: t("diagnostics.desc") },
           H(Section, { title: t("diagnostics.checks") },
@@ -2421,7 +2510,7 @@ window.__ModuleLoader__.load({
           ),
           H(Section, { title: t("diagnostics.devTitle") },
             H("div", { className: "qtpa-chips" },
-              H(Chip, { tone: dev.testedLive === true ? "success" : "warn" }, dev.testedLive === true ? t("diagnostics.testedLive") : t("diagnostics.notTestedLive")),
+              H(Chip, { tone: testedLive === true ? "success" : "warn" }, testedLive === true ? t("diagnostics.testedLive") : t("diagnostics.notTestedLive")),
               dev.noKey === true ? H(Chip, { tone: "warn" }, t("diagnostics.noKey")) : null
             )
           ),
@@ -2523,6 +2612,7 @@ window.__ModuleLoader__.load({
       var refreshNotice = refreshState[0]; var setRefreshNotice = refreshState[1];
       var refreshingState = React.useState(false);
       var refreshing = refreshingState[0]; var setRefreshing = refreshingState[1];
+      var refreshingRef = React.useRef(false);
       var mountedRef = React.useRef(true);
       React.useEffect(function () {
         mountedRef.current = true;
@@ -2532,15 +2622,18 @@ window.__ModuleLoader__.load({
       var status = data || {};
       var plugin = obj(status.plugin);
       var dev = obj(status.dev);
+      var testedLive = liveTestedFlag(dev);
       var doRefresh = function () {
-        if (refreshing) return;
+        if (refreshing || refreshingRef.current) return;
+        refreshingRef.current = true;
         setRefreshing(true);
         setRefreshNotice(null);
         api.refresh("all").then(function (res) {
           if (!mountedRef.current) return;
           var failed = arr(res && res.refreshFailed);
           if (failed.length) {
-            setRefreshNotice({ kind: "warn", text: t("panel.refreshPartial", { items: failed.join(", ") }) });
+            var labels = failed.map(function (scope) { return refreshScopeLabel(t, scope); });
+            setRefreshNotice({ kind: "warn", text: t("panel.refreshPartial", { items: joinLocalized(labels, lang) }) });
           } else {
             setRefreshNotice({ kind: "success", text: t("panel.refreshDone") });
           }
@@ -2548,6 +2641,7 @@ window.__ModuleLoader__.load({
         }).catch(function (err) {
           if (mountedRef.current) setRefreshNotice({ kind: "error", text: errorText(err, t) });
         }).then(function () {
+          refreshingRef.current = false;
           if (mountedRef.current) setRefreshing(false);
         });
       };
@@ -2591,7 +2685,7 @@ window.__ModuleLoader__.load({
               str(plugin.version) ? H(Chip, null, t("panel.version", { version: str(plugin.version) })) : null,
               data ? H(Chip, { tone: snap.stale ? "warn" : "" }, t("panel.lastUpdated", { time: fmtTime(snap.updatedAt, lang) })) : null,
               snap.stale ? H(Chip, { tone: "warn" }, t("badge.stale")) : null,
-              dev.testedLive === false ? H(Chip, { tone: "warn", title: t("diagnostics.notTestedLive") }, t("panel.notLive")) : null,
+              testedLive === false ? H(Chip, { tone: "warn", title: t("diagnostics.notTestedLive") }, t("panel.notLive")) : null,
               dev.noKey === true ? H(Chip, { tone: "warn" }, t("common.noKey")) : null,
               config.reloading ? H(Chip, { tone: "warn" }, t("policy.savedReloading")) : null
             )
@@ -2647,6 +2741,9 @@ window.__ModuleLoader__.load({
       if (str(next.provider)) return next.provider;
       return "";
     }
+    // Stable selector so hosts that resubscribe when the selector identity changes
+    // do not churn subscriptions on every badge re-render/poll tick.
+    function projectionModelProvider(value) { return selectionOfState(value); }
     function directoryStoreFor(ctx, sessionId) {
       if (!sessionId) return null;
       var models = null;
@@ -2688,7 +2785,7 @@ window.__ModuleLoader__.load({
       var projected = "";
       try {
         if (props && typeof props.useProjection === "function") {
-          projected = props.useProjection("modelSelection", function (value) { return selectionOfState(value); }) || "";
+          projected = props.useProjection("modelSelection", projectionModelProvider) || "";
         }
       } catch (_) { projected = ""; }
       if (provider !== "__unknown__") return provider;
@@ -2714,20 +2811,23 @@ window.__ModuleLoader__.load({
       // returns the fresh status snapshot so the panel reflects it immediately.
       var refreshingState = React.useState(false);
       var refreshing = refreshingState[0]; var setRefreshing = refreshingState[1];
+      var refreshingRef = React.useRef(false);
       var noticeState = React.useState(null);
       var refreshNotice = noticeState[0]; var setRefreshNotice = noticeState[1];
       var aliveRef = React.useRef(true);
+      var uid = useUid("qtpa-badge");
       React.useEffect(function () {
         aliveRef.current = true;
         return function () { aliveRef.current = false; };
       }, []);
-      var freshRef = React.useRef(false);
-      if (!open) {
-        // Reset the transient notice when the popover closes.
-        freshRef.current = false;
-      }
+      // Reset the transient notice when the popover closes so stale success/error
+      // text never greets the user the next time they open the summary.
+      React.useEffect(function () {
+        if (!open) setRefreshNotice(null);
+      }, [open]);
       var doRefresh = function () {
-        if (refreshing) return;
+        if (refreshing || refreshingRef.current) return;
+        refreshingRef.current = true;
         setRefreshing(true);
         setRefreshNotice(null);
         api.refresh("all").then(function (res) {
@@ -2739,18 +2839,20 @@ window.__ModuleLoader__.load({
             try {
               var errs = (res && res.refreshErrors) || {};
               var parts = [];
-              for (var k in errs) { if (errs[k] && (failed.indexOf(k) !== -1 || failed.indexOf("plan") !== -1 && k === "plan")) parts.push(String(errs[k])); }
-              if (parts.length) detail = "：" + parts.join("；");
+              for (var k in errs) { if (errs[k] && failed.indexOf(k) !== -1) parts.push(refreshScopeLabel(t, k) + ": " + String(errs[k])); }
+              if (parts.length) detail = lang === "zh" ? "（" + parts.join("；") + "）" : " (" + parts.join("; ") + ")";
             } catch (_) {}
-            var NAMES = { plan: "套餐额度", equities: "Harness 权益", serviceQuotas: "服务免费额度", models: "模型目录" };
-            var labels = failed.map(function (k) { return NAMES[k] || String(k); });
-            setRefreshNotice({ kind: "warn", text: t("badge.refreshPartial", { items: labels.join("、") }) + detail });
+            var labels = failed.map(function (k) { return refreshScopeLabel(t, k); });
+            setRefreshNotice({ kind: "warn", text: t("badge.refreshPartial", { items: joinLocalized(labels, lang) }) + detail });
           } else {
             setRefreshNotice({ kind: "success", text: t("badge.refreshDone", { time: fmtTime(Date.now(), lang) }) });
           }
         }).catch(function (err) {
           if (aliveRef.current) setRefreshNotice({ kind: "error", text: errorText(err, t) });
-        }).then(function () { if (aliveRef.current) setRefreshing(false); });
+        }).then(function () {
+          refreshingRef.current = false;
+          if (aliveRef.current) setRefreshing(false);
+        });
       };
       React.useEffect(function () {
         if (!open) return undefined;
@@ -2802,13 +2904,14 @@ window.__ModuleLoader__.load({
         H("button", {
           type: "button", ref: btnRef, className: "qtpa-badge",
           "aria-haspopup": "dialog", "aria-expanded": open ? "true" : "false",
+          "aria-controls": open ? uid + "-popover" : undefined,
           "aria-label": t("badge.ariaLabel"), title: t("badge.title"),
           onClick: toggle
         },
           H("span", { className: "qtpa-badge-dot" + dot, "aria-hidden": "true" }),
           H("span", { className: "qtpa-badge-text" }, label)
         ),
-        open ? H("div", { className: popoverClass, role: "dialog", "aria-label": t("badge.popoverTitle") },
+        open ? H("div", { className: popoverClass, id: uid + "-popover", role: "dialog", "aria-label": t("badge.popoverTitle") },
           H("div", { className: "qtpa-popover-title" },
             H("span", null, t("badge.popoverTitle")),
             H("span", { className: "qtpa-popover-title-actions" },
@@ -2821,7 +2924,7 @@ window.__ModuleLoader__.load({
               }, refreshing ? t("badge.refreshing") : t("badge.refresh"))
             )
           ),
-          refreshNotice ? H("div", { className: refreshNotice.kind === "error" ? "qtpa-banner" : "qtpa-help", role: refreshNotice.kind === "error" ? "alert" : undefined, style: { marginBottom: 8 } }, refreshNotice.text) : null,
+          refreshNotice ? H("div", { className: refreshNotice.kind === "error" ? "qtpa-banner" : "qtpa-help", role: refreshNotice.kind === "error" ? "alert" : "status", style: { marginBottom: 8 } }, refreshNotice.text) : null,
           snap.error ? H("div", { className: "qtpa-banner", role: "alert", style: { marginBottom: 8 } },
             H("span", null, errorText(snap.error, t)),
             H("button", { type: "button", className: "qtpa-btn qtpa-btn-sm", onClick: function () { store.reload(); } }, t("badge.retry"))

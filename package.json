@@ -29,10 +29,12 @@
     "LICENSE",
     "LICENSE.image-generate",
     "LICENSE.qwen-token-plan-full",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "scripts/",
+    "test/"
   ],
   "engines": {
-    "node": ">=20",
+    "node": ">=20.10",
     "dsh": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "scripts": {
@@ -41,7 +43,9 @@
     "check": "node scripts/check.mjs",
     "probe": "node scripts/probe.mjs",
     "test:voice": "node scripts/voice-test.mjs",
-    "test:client": "node docs/client-tests/run.mjs"
+    "test:client": "node docs/client-tests/run.mjs",
+    "ci": "node scripts/check.mjs && node scripts/test.mjs && node docs/client-tests/run.mjs && node scripts/voice-test.mjs --require-python && node scripts/verify-pack.mjs",
+    "pack:verify": "node scripts/verify-pack.mjs"
   },
   "keywords": [
     "deepseek-harness",
@@ -59,11 +63,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/znlgis/dsh-qwen-token-plan-all-in.git"
+    "url": "git+https://github.com/znlgis/dsh-qwen-token-plan-allin.git"
   },
-  "homepage": "https://github.com/znlgis/dsh-qwen-token-plan-all-in",
+  "homepage": "https://github.com/znlgis/dsh-qwen-token-plan-allin",
   "bugs": {
-    "url": "https://github.com/znlgis/dsh-qwen-token-plan-all-in/issues"
+    "url": "https://github.com/znlgis/dsh-qwen-token-plan-allin/issues"
   },
   "dsh": {
     "manifestVersion": 1,

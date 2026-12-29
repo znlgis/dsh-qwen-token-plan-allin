@@ -394,7 +394,15 @@
     "policy.saved": "已保存",
     "charge.budget": "月度预算已用尽",
     "charge.paused": "通道已暂停",
+    "refresh.scope.plan": "套餐额度",
+    "refresh.scope.equities": "Harness 权益",
+    "refresh.scope.serviceQuotas": "服务免费额度",
+    "refresh.scope.models": "模型目录",
     "harness.reason.paused": "已暂停（pauseHarness）",
+    "harness.reason.none-mounted": "未挂载任何权益服务",
+    "harness.reason.team-unsupported": "团队版不支持 Harness 权益 MCP",
+    "harness.reason.plan-ineligible": "当前套餐不支持 Harness 权益",
+    "harness.reason.init-failed": "MCP 初始化失败",
     "policy.budgetUsed": "本周期已用 {used} / {limit} {unit}",
     "policy.budgetExhausted": "已用尽（{used} / {limit} {unit}）— 已停止该通道"
   }

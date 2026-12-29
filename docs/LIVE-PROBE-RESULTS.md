@@ -1,5 +1,6 @@
 # Live 探针实测结果（2026-12-29）
 
+> 说明：本文是 2026-12-29 的历史实测记录；文中各处测试计数（如 7 套、11/11、78/78、85/85、399 项）是各阶段当时的快照，不代表当前仓库；当前计数与命令见 [`README.md`](../README.md)「开发」与 [`IMPLEMENTATION-STATUS.md`](IMPLEMENTATION-STATUS.md)。
 > 使用用户已配置的 `QWEN_TOKEN_PLAN_CN_API_KEY`（`sk-sp-…aFqM`）与 `BAILIAN_PAYG_API_KEY`（`sk-ws-…Wa04`）；Key 值未写入仓库、日志或报告。付费调用均已获用户“继续执行”确认，按最小规格执行一次（TTS/ASR 各 2 次小请求、1 张 1024×1024 图、1 条 3 秒 480P 视频、若干对话与 1 次 Harness TTS/图像 MCP 调用）。
 
 ## 1. 实测通过
@@ -53,7 +54,7 @@
 | Harness MCP 在 DSH 内挂载 | 修复为 `ctx.inject(['mcpManager'], …)` 后，隔离 profile 中 7 个服务全部 `connected` / `mounted=true`（`mcp.enabled=true, reason=mounted, keyPresent=true, toolLoading=on-demand`）：EnhancedSearch、VerticalSearch、WebFetch、CodeInterpreter、TextGenerateSpeech、SpeechGenerateText、TextGenerateImage |
 | Harness MCP 真实调用 | 直接调用 `EnhancedSearch/search_pro` 返回 200、`isError=false`、结果含 `pages`；此前 TTS 与图像 MCP 也已实测成功 |
 | 控制台额度查询 / OAuth | 依次验证：启用 `consoleAuth` 后 `/login` 启动官方阿里云 OAuth 并打开 Edge 登录页；**用户明确表示没有阿里云账号、不需要 OAuth**，遂取消登录（`loginState=cancelled`）并将配置改回 `consoleAuth: false`；`/login` 现在返回 200 + `error=not-available`。未配置 AK/SK，因此控制台真实额度查询**未启用、未实测**，面板/权益数字为本地估算，真实余额以控制台为准 |
-| 桌面正式 profile 安装 | 通过插件管理器安装到 `desktop` profile：`package.json` 出现依赖 `@dsh-gis/dsh-qwen-token-plan-allin: link:D:/self/code/dsh-qwen-token-plan-all-in` 与 bundle 项；`cordis.patch.yml` 追加本插件覆盖行（`plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`、`allowOverage: false`），原 patch 已备份为 `cordis.patch.yml.bak-qwen-allin`。安装结果为 `application: restart-required`（运行中的 desktop DSH 尚未加载新插件） |
+| 桌面正式 profile 安装 | 通过插件管理器安装到 `desktop` profile：`package.json` 出现依赖 `@dsh-gis/dsh-qwen-token-plan-allin: link:<本地仓库目录>` 与 bundle 项；`cordis.patch.yml` 追加本插件覆盖行（`plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`、`allowOverage: false`），原 patch 已备份为 `cordis.patch.yml.bak-qwen-allin`。安装结果为 `application: restart-required`（运行中的 desktop DSH 尚未加载新插件） |
 
 **待用户/后续**：
 
@@ -163,7 +164,7 @@
 - **持久化** `lib/model-visibility.js`：`ModelVisibilityStore` 读写插件数据目录 `models.json`（`{ version: 1, disabled: [ids] }`，原子写、0600、去重/长度校验、损坏文件按全部启用来处理并告警）。放在数据目录而非插件配置中：切换即时生效、不触发插件整行重载，也不会打断对话。
 - **适配器** `lib/adapter.js`：`listModels()` 过滤 `!modelVisibility.isEnabled(id)`；新增 `listAllModels()`（不受开关影响）供面板与命令使用；`resolveModel()` 仍保留被关闭模型的元数据，不破坏既有会话。
 - **路由** `lib/app.js`：`POST /models` 支持 `{ id, enabled }`、`{ disabled: [...] }`（全部关闭）、`{ action: "reset" }`（全部启用）；只接受当前套餐目录里存在的 id（未知 → 404 `MODEL_NOT_FOUND`，缺 id → 400 `MODEL_ID_REQUIRED`，写盘失败 → 500 `MODEL_VISIBILITY_SAVE_FAILED`）；成功后 `emit llm/models-updated` 并返回最新 status。`GET /status` 新增 `models[]`（id/name/description/enabled）、`provider.modelsAvailable`、`provider.modelsHidden`，`provider.models` 改为“当前选择列表可见数量”。`/qwen-models` 标注每个模型是否关闭、诊断 warnings 在有隐藏模型时给出提示；诊断/`qwen-status` 显示可见/总数。
-- **面板** `client.js`：模型目录页新增「模型选择列表」区块，逐模型开关（显示/已关闭 Chip + 开关），带「全部启用」「全部关闭」（全部关闭排除 `auto`）、可见/隐藏计数、全部关闭时警告、成功/失败 Notice；概览「对话模型数」在有关闭项时显示 `可见 / 总数（已关闭 n 个）`；中英文文案与 `locale/*.json` 同步。
+- **面板** `client.js`：模型目录页新增「模型选择列表」区块，逐模型开关（显示/已关闭 Chip + 开关），带「全部启用」「全部关闭」（全部关闭排除 `auto`）、可见/隐藏计数、全部关闭时警告、成功/失败 Notice；概览「对话模型数」在有关闭项时显示 `可见 / 总数 · 已关闭 n 个`；中英文文案与 `locale/*.json` 同步（当时记录；当前格式见 2026-12-29 客户端加固）。
 - **测试**：`test/core-model-visibility.test.mjs`（4 项：store 持久化/容错、`listModels` 隐藏与 `listAllModels`/`resolveModel` 保留、`POST /models` 即时生效/持久化/`llm/models-updated` 事件/重置/批量/错误、重启保持与诊断警告）；`docs/client-tests/models_visibility.test.mjs`（开关、全部启用/全部关闭、失败提示、刷新目录后保持隐藏、概览计数、英文文案）；全套客户端 11/11。
 
 ### 验证

@@ -448,7 +448,9 @@ export function registerImageTool(ctx, config, deps = {}) {
           file,
           promptIndex: item.promptIndex,
           model: options.model,
-          size: options.size,
+          // Record the size actually sent: it may have been derived from the
+          // reference image rather than passed by the caller.
+          size,
           seed: options.seed,
           promptExtend: options.promptExtend,
           watermark: options.watermark,

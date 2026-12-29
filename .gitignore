@@ -5,3 +5,8 @@ Thumbs.db
 coverage/
 .tmp/
 *.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

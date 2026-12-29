@@ -108,6 +108,7 @@ export async function writeUniqueFile(directory, stem, extension, data) {
  */
 export async function appendManifest(directory, entries) {
   const file = join(directory, MANIFEST_FILE)
+  if (entries.length === 0) return file
   await appendFile(file, entries.map((entry) => JSON.stringify(entry)).join(String.fromCharCode(10)) + String.fromCharCode(10))
   return file
 }

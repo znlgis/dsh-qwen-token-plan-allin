@@ -13,10 +13,13 @@
  */
 import { execFileSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const files = readdirSync('test')
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const files = readdirSync(join(ROOT, 'test'))
   .filter((name) => name.endsWith('.test.mjs'))
-  .map((name) => 'test/' + name)
+  .map((name) => join(ROOT, 'test', name))
   .sort()
 
 if (files.length === 0) {
@@ -26,7 +29,7 @@ if (files.length === 0) {
 
 const args = ['--test', ...files, ...process.argv.slice(2)]
 try {
-  execFileSync(process.execPath, args, { stdio: 'inherit' })
+  execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' })
 } catch (error) {
   // The runner already printed why; pass its status through unchanged.
   process.exit(typeof error.status === 'number' ? error.status : 1)

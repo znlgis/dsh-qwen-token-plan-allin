@@ -7,7 +7,7 @@ Run from the package root:
 
 ```powershell
 node --check client.js
-node docs/client-tests/run.mjs
+node docs/client-tests/run.mjs   # runs all 14 suites below
 ```
 
 Suites:
@@ -26,8 +26,32 @@ Suites:
 - `actions_voice_diag_badge.test.mjs` — realtime voice start/stop/failure/missing-deps/no-key,
   short polling after voice actions, diagnostics copy success/failure, badge error/retry,
   popover, Esc/outside-click close, English badge.
+- `badge_provider.test.mjs` — composer badge visibility follows the selected model provider
+  (`qwen-token-plan-allin` only), including modelDirectories subscription and projection fallback.
+- `badge_summary_equities.test.mjs` — summary popover lists all 7 Harness equities and the
+  refresh button calls `POST /refresh` and adopts the new snapshot with two-decimal Credits.
 - `edge.test.mjs` — reload polling timeout + manual recovery, credential response without
   full status, login error, voice HTTP error, left-seat popover alignment.
+- `budget_pause_status.test.mjs` — policy tab per-benefit budget usage/exhausted state,
+  overview `budget`/`paused` charge labels, Harness paused reason + English budget copy.
+- `credits_precision.test.mjs` — overview, badge and popover render Credits with two decimals.
+- `models_visibility.test.mjs` — per-model switches, reset / bulk disable, error handling,
+  English copy and overview visible/total counts.
+- `i18n_parity.test.mjs` — static audit: `COPY` in `client.js` exactly matches
+  `locale/zh.json` + `locale/en.json` (keys, values, `{placeholder}` parity), dynamic key
+  families, locale metadata, and no user-facing CJK literals outside the dictionary.
+- `a11y_redaction.test.mjs` — diagnostics/custom-MCP redaction (secret-shaped keys and sensitive
+  URL query params), tablist/tab/tabpanel semantics + keyboard navigation, labelled form
+  controls, switch roles, badge dialog semantics, React escaping / no raw HTML sinks.
+- `robustness_state.test.mjs` — same-tick stop/start status refetch and late aborted response
+  ignore, double-click dedupe, media dirty-marker revert, `consoleAuth` status handling,
+  login URL scheme guard, real Host `mcp.reason` localization, `dev.liveVerified` /
+  `dev.testedLive` compatibility, badge notice reset, localized partial-refresh notices.
+
+Each suite is self-contained (`node docs/client-tests/<suite>` from the package root);
+`run.mjs` registers the suites in order and exits non-zero if any fails. CI runs
+`npm run test:client` on ubuntu/windows/macos.
 
 Notes: this is a DOM-free approximation of React, not a browser test. Real slot mounting,
-CSS rendering, popover clipping and the Host routes still require an on-device DSH check.
+CSS rendering, popover clipping, focus management in a live DOM and the Host routes still
+require an on-device DSH check.

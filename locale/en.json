@@ -394,7 +394,15 @@
     "policy.saved": "Saved",
     "charge.budget": "Monthly budget exhausted",
     "charge.paused": "Channel paused",
+    "refresh.scope.plan": "plan quota",
+    "refresh.scope.equities": "Harness benefits",
+    "refresh.scope.serviceQuotas": "service free quotas",
+    "refresh.scope.models": "model catalog",
     "harness.reason.paused": "Paused (pauseHarness)",
+    "harness.reason.none-mounted": "No benefit servers mounted",
+    "harness.reason.team-unsupported": "Harness benefit MCP is not available on team plans",
+    "harness.reason.plan-ineligible": "Current plan is not eligible for Harness benefits",
+    "harness.reason.init-failed": "MCP initialization failed",
     "policy.budgetUsed": "Used this period: {used} / {limit} {unit}",
     "policy.budgetExhausted": "Exhausted ({used} / {limit} {unit}) — channel stopped"
   }

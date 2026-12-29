@@ -336,6 +336,11 @@ def validate_api_key(api_key: str) -> None:
             "已拒绝启动（未发起任何网络连接）。请改用 Token Plan 个人版/团队版 Key；"
             "按量付费（sk-）或 Harness 权益 Key（sk-ws-）不能用于实时语音。"
         )
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in api_key):
+        raise ConfigError(
+            "环境变量 " + API_KEY_ENV + " 的值包含空白或控制字符，已拒绝启动（未发起任何网络连接）。\n"
+            "Key 值不会被打印；请从控制台重新复制完整的 sk-sp- 订阅 Key 后再配置。"
+        )
 
 
 class AudioPlayer:
@@ -346,6 +351,10 @@ class AudioPlayer:
         self._queue: "queue.Queue[Optional[bytes]]" = queue.Queue()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        # A delta decoded from base64 may split one int16 sample across chunks;
+        # hold the odd trailing byte until the next chunk completes it instead
+        # of handing RawOutputStream an odd length (which it rejects).
+        self._pending = b""
         self.error: Optional[str] = None
 
     def start(self) -> None:
@@ -383,8 +392,13 @@ class AudioPlayer:
                     chunk = self._queue.get()
                     if chunk is None or self._stop.is_set():
                         break
-                    if chunk:
-                        stream.write(chunk)
+                    if not chunk:
+                        continue
+                    data = self._pending + chunk if self._pending else chunk
+                    usable = len(data) - (len(data) % 2)
+                    self._pending = data[usable:]
+                    if usable:
+                        stream.write(data[:usable])
         except Exception as exc:
             self.error = "无法打开或写入扬声器输出（24 kHz 单声道）：" + describe_audio_error(exc)
 
@@ -457,6 +471,12 @@ def handle_event(event: Dict[str, Any], state: TranscriptState, player: AudioPla
             # 极少数情况下没有单独的 transcript.done：在 response.done 补打已累积的文本。
             text = "".join(state.output_parts)
             state.output_parts.clear()
+            if text.strip():
+                print("[AI] " + redact(text.strip()), flush=True)
+        if state.text_parts:
+            # 文本模式的 delta 也可能缺 text.done，同样在 response.done 补打并清空。
+            text = "".join(state.text_parts)
+            state.text_parts.clear()
             if text.strip():
                 print("[AI] " + redact(text.strip()), flush=True)
         if status == "failed":
@@ -634,7 +654,9 @@ def friendly_connection_error(exc: Exception) -> Optional[str]:
         return "连接超时：请检查网络、代理或防火墙后重试。"
     if isinstance(exc, OSError):
         return "网络错误：" + redact(exc) + "。请检查网络连接、代理设置与 DNS。"
-    return None
+    # 未知异常也返回可读提示（而非 None）：None 只保留给服务端正常关闭，
+    # 否则 run_session 会把连接头校验失败等错误误报成“服务端已关闭会话”。
+    return "实时语音会话异常（" + name + "）：" + redact(exc) + "。请检查网络、参数与本机环境后重试。"
 
 
 async def run_session(options: Options, deps: Tuple[Any, Any, Any]) -> None:
@@ -789,7 +811,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         _SECRET = options.api_key
         deps = load_dependencies()
     except ConfigError as exc:
-        print("[错误] " + str(exc), file=sys.stderr, flush=True)
+        print("[错误] " + redact(exc), file=sys.stderr, flush=True)
         return 2
     try:
         asyncio.run(run_session(options, deps))

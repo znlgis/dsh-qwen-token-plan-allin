@@ -4,7 +4,7 @@ description: 在 DeepSeek Harness 会话中调用千问 Token Plan 的图像、�
 whenToUse: 会话中需要千问/万相/HappyHorse/HappyWan 图像、视频、TTS、ASR、决策模型能力，或需要先做模型选型与成本确认时；未指定模型先给能力对比，再让用户知情选择输出规格；先用 qwen_plan_status 查额度/策略。
 metadata:
   version: 1.0.0
-  homepage: https://github.com/znlgis/dsh-qwen-token-plan-all-in
+  homepage: https://github.com/znlgis/dsh-qwen-token-plan-allin
   upstream: https://github.com/sh-lsy/dsh-qwen-media
 ---
 

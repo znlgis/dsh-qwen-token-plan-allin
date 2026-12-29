@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # '20.10.0' pins the declared engines floor (JSON import attributes need
+        # Node >=20.10); '20' tracks the latest 20.x LTS, then 22 and 24.
+        node: ['20.10.0', 20, 22, 24]
+        exclude:
+          - os: windows-latest
+            node: '20.10.0'
+          - os: windows-latest
+            node: 20
+          - os: windows-latest
+            node: 24
+          - os: macos-latest
+            node: '20.10.0'
+          - os: macos-latest
+            node: 20
+          - os: macos-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax check
+        run: npm run check
+      - name: Unit and integration tests (offline)
+        run: npm test
+      - name: Web client tests (DOM-free)
+        run: npm run test:client
+      - name: Realtime helper checks (offline)
+        run: node scripts/voice-test.mjs --require-python
+      - name: Verify npm tarball contents
+        run: npm run pack:verify

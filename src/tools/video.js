@@ -13,7 +13,7 @@ import { billingOf, delegateHarness, parseChannel, resolveChannel } from '../cha
 import { downloadVideo, queryVideoTask, submitVideoTask } from '../http.js'
 import { forgetPendingTask, readPendingTasks, rememberPendingTask } from '../ledger.js'
 import { resolveCreditsKey } from '../keys.js'
-import { isAbortError, isNonBlankString, requestSignal, sleep, stamp } from '../util.js'
+import { isAbortError, isNonBlankString, requestSignal, shortSource, sleep, stamp } from '../util.js'
 import { extensionOf } from '../media.js'
 import { QUERY_RETRY, VIDEO_DOWNLOAD_RETRY, isTransient, retryDelay, withRetry } from '../retry.js'
 import { parseVideoArgs, pendingVideoResult, videoSourceOf, videoTaskFailure, videoTaskStatus, videoTaskUrl } from '../video-args.js'
@@ -396,6 +396,17 @@ export function registerVideoTool(ctx, config, deps = {}) {
             'SUCCEEDED',
             'the video finished rendering but the download was interrupted; call qwen_video_generate again with task_id "' + taskId + '" to fetch it (no new render, no new charge)',
           ))
+        }
+        // The render finished and was billed; the ledger still holds the task
+        // id, so name it in the failure: re-calling with task_id re-queries and
+        // downloads without submitting (or paying for) a second render.
+        if (error instanceof QwenImageError) {
+          throw new QwenImageError(
+            error.message + ' (source: ' + shortSource(source) + ') — the finished render is still recorded under task_id "' + taskId
+              + '"; call qwen_video_generate again with that task_id to retry the download (no new render, no new charge)',
+            error.code,
+            error.status,
+          )
         }
         throw error
       }

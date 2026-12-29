@@ -190,6 +190,7 @@ function buildListTool(ctx, config, options) {
             items: {
               type: 'object',
               additionalProperties: false,
+              required: ['kind', 'file'],
               properties: {
                 kind: { type: 'string', description: 'image, video or audio.' },
                 file: { type: 'string', description: 'Saved file path.' },

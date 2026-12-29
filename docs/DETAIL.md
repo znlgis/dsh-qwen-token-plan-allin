@@ -10,11 +10,11 @@
 - **已实测通过**：`/models`（25 个 id）；`qwen3.8-flash` Responses 与 `glm-5.3` Chat 流式对话；外部 function tool 调用与结果回传；Responses 服务端 `web_search`；`decision-model`；原生 TTS（`longanlingxin`/`longanhuan_v3.6`）与 ASR（真实语音 URL/base64）；`qwen_image_generate`（1 张 1024×1024）；`qwen_video_generate`（HappyHorse 480P/3s 提交→续查→下载→清单）；`qwen_media_list`/`qwen_image_list`；Harness 7 个 MCP 的 `tools/list` 与 TTS/图像 MCP 真实调用；隔离 profile + 真实 Key 下 `/status` 200、`catalogSource=live`、16 个对话模型、凭据脱敏。
 - **实测发现并已修正**：TTS 服务拒绝省略/空 `voice`（400 `InvalidParameter: Request voice is invalid!`），工具默认 voice 已改为 `longanlingxin`；探针 ASR 改为先用 TTS 生成真实语音再识别（静音 WAV 会 400）；`consoleAuth=false` 时 `/login` 返回 `not-available` 不再启动 OAuth。
 - **第二轮验收**：已安装 `websockets 17.4`、`sounddevice 0.5.6`，`realtime/qwen_realtime_voice.py --check` 返回 `ok:true`（输入/输出设备可用）；隔离 profile 设 `plan: personal-pro` 后 Harness 7 个 MCP 全部 `connected`/`mounted=true`（修复了 `mcpManager` 未注入导致的 `no-manager`），`EnhancedSearch/search_pro` 实调成功；本地估算 Pro 月额度修正为 200,000 Credits；`consoleAuth` 启用后 `/login` 能打开官方阿里云 OAuth 登录页，但用户没有阿里云账号、明确不需要 OAuth，已取消登录并改回 `consoleAuth: false`（`/login` 返回 `not-available`）。
-- **尚未实测**：控制台真实额度查询（无 OAuth 账号、未配置 AK/SK，当前显示本地估算）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；Harness 媒体自动路由（`channel:auto` 仍回退 Credits）；面板/徽标真实浏览器渲染与 `/qwen-*` 命令展示（desktop 需重启后确认）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。
+- **尚未实测**：控制台真实额度查询（无 OAuth 账号、未配置 AK/SK，当前显示本地估算）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；Harness 媒体自动路由（`channel:auto` 仍回退 Credits）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。
 - 模型目录仍为官方文档快照 + 合理推断（部分标注 `_estimated`）；`/models` 刷新后只保留对话模型（16 个），媒体模型清单仍按配置；首次使用请以实际返回与控制台账目为准。
 - Harness 媒体自动路由（统一媒体工具经 Harness MCP 执行图像/TTS/ASR/视频）**本版未接通**：`channel: auto` 在宿主未注入可用 Harness 适配器时一律走 Credits；显式 `channel=harness` 会明确报不可用。原始 Harness MCP 工具可用时，请由模型直接选择调用。
-- 本机（DSH `0.4.0-rc.1`）已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`，**需重启 DSH 后生效**。
-- 离线验证（收尾时全绿，最终数量以仓库实际运行为准）：`node scripts/check.mjs` 语法 85/85 文件；`node scripts/test.mjs` 核心 52 项（8 文件）+ 媒体 347 项（23 文件）全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 11 套 Web Client 测试全部通过（含徽标按 provider 显隐、摘要 7 项权益/刷新、预算与暂停状态、Credits 两位小数精度、模型启停开关）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）。
+- 历史记录（作者本机 2026-12-29，DSH `0.4.0-rc.1`）：已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 当时已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`。该记录不代表当前机器状态；请在已加载本插件的 DSH 会话中确认实际效果。
+- 离线验证（2026-12-29 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 110/110 文件；`node scripts/test.mjs` 核心 130 项（15 文件）+ 媒体 347 项（23 文件）= 477 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（新增 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 136 files ok。本地可执行 `npm run ci` 一次跑完离线门禁。
 
 ## 二、能做什么
 
@@ -51,7 +51,7 @@
 
 ### 前置
 
-- DSH `>=0.4.0-rc.1 <0.5.0-0`（更高版本未验证）；Node `>=20`。
+- DSH `>=0.4.0-rc.1 <0.5.0-0`（更高版本未验证）；Node `>=20.10`（`lib/` 使用 JSON import attributes 与 `AbortSignal.any`；CI 覆盖 Node 20.10.0 下限与 20/22/24）。
 - 仅支持本机执行主机（工具依赖会话工作区落盘；远程/无工作区执行主机不支持）。
 
 ### 安装
@@ -228,6 +228,7 @@ pip install "websockets>=15" sounddevice certifi
 - **输入栏轻量徽标**（`conversation.input.right`，不可用时回落 `conversation.input.left`/`dock`）：显示凭据/额度状态摘要，点击打开摘要弹层或跳转面板；不阻塞对话。
 - 界面使用 DSH 主题 token（`--dsw-alias-*`）与自绘控件，中英文文案；对话式摘要仅展示状态，不含密钥。
 - 面板只调用本插件同源前缀路由 `/qwen-token-plan-allin/*`（`GET /status`、`POST /refresh`、`/credentials`、`/login`、`/login/cancel`、`/logout`、`/config`、`/voice/start`、`/voice/stop`、`/voice/status`），全部经宿主鉴权；浏览器拿不到明文 Key。
+- 客户端兼容与安全（2026-12-29 加固）：`COPY` 与 `locale/zh.json`、`locale/en.json` 逐键/逐值一致（由 `i18n_parity` 套件守护）；诊断导出与只读自定义 MCP 列表会屏蔽敏感字段名（`value`/`secret`/`token`/`accessToken`/`clientSecret`/`cookie`/`privateKey` 等）以及 URL 查询参数中的密钥（`key`/`api_key`/`token`/`access_token`/`accessKeySecret` 等）；`mcp.reason` 覆盖真实 Host 值（`missing-key`/`mounted`/`none-mounted`/`plan-ineligible`/`team-unsupported`/`init-failed` 等）并兼容旧 `ok`/`no-key`；`dev.liveVerified` 与旧 `dev.testedLive` 均识别；`credentials.console.enabled`/`policy.consoleEnabled` 为 `false` 时直接禁用 OAuth 登录并显示“未启用”，登录链接仅接受 `http(s)` 协议；同一 tick 的停止/重启会重新拉取状态，重复点击只发一次请求。
 
 ## 十二、隐私、安全与合规
 
@@ -246,7 +247,7 @@ pip install "websockets>=15" sounddevice certifi
 1. 控制台真实额度查询：用户无阿里云账号、明确不需要 OAuth，OAuth 登录已取消并保持 `consoleAuth: false`；未配置 AK/SK，因此控制台网关未启用、未实测（当前为本地估算）。
 2. Harness 权益 MCP 的**两层额度扣减**（实际余额/扣减层）未在控制台核对；但 DSH 运行时挂载已验收（Pro：7/7 connected/mounted），服务与工具调用已实测；Harness MCP 返回为 JSON 字符串（含预签名 URL），权益媒体自动路由未接通。
 3. 实时语音真实会话：依赖与音频设备自检已通过，但尚未进行实际麦克风/扬声器会话。
-4. 桌面 DSH 重启后的插件激活、面板/徽标真实浏览器渲染与 `/qwen-*` 命令展示（安装已落盘，当前运行中的 desktop 进程尚未加载）；仅离线契约测试与页面引用检查。
+4. 真实 DSH 会话中的插件激活、面板/徽标真实浏览器渲染与 `/qwen-*` 命令展示（历史 live 记录只覆盖隔离 profile 的 API 与页面引用；自动化测试为 DOM-free 近似）；仍属未由自动化覆盖的验收项。
 5. 模型参数细节：`prompt_cache_key`、思考档位逐档枚举、图片输入（视觉）端到端、Kimi/MiniMax/GLM-5.x 新模型（保守配置）、团队版模型；HappyWan 专有参数/45 秒/编辑延长、视频 1080P 等。
 6. 部分新模型规格为推断值（`_estimated`）；`/models` 中的 25 个 id 含媒体模型，对话模型由过滤规则保留 16 个，媒体模型清单按配置维护。
 
