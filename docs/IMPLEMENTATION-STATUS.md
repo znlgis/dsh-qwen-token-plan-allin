@@ -27,7 +27,7 @@
 | `node docs/client-tests/run.mjs` | 14/14 套件通过（原有 11 套 + `i18n_parity`、`a11y_redaction`、`robustness_state`：COPY↔locale 一致性、脱敏/无障碍、状态竞态与重复点击回归） |
 | `node scripts/voice-test.mjs` | 21 passed / 0 failed / 1 skipped（依赖已齐全时跳过缺依赖用例；静态、`py_compile`、参数/环境行为；不联网、不打开音频设备） |
 | `node scripts/verify-pack.mjs` | `pack: 136 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
-| GitHub Actions CI | `.github/workflows/ci.yml`：ubuntu（Node 20.10.0 下限 + 20/22/24）、windows/macos（Node 22）；步骤为 `npm run check` → `npm test` → `npm run test:client` → `node scripts/voice-test.mjs --require-python` → `npm run pack:verify`。本地可用 `npm run ci` 一次跑完离线门禁 |
+| GitHub Actions CI | `.github/workflows/ci.yml`：ubuntu（Node 20.10.0 下限 + 20/22/24）、windows-latest / macos-15-intel（Node 22；macOS 固定 Intel 镜像以规避 arm64 托管 runner 容量不足导致的排队取消）；步骤为 `npm run check` → `npm test` → `npm run test:client` → `node scripts/voice-test.mjs --require-python` → `npm run pack:verify`。本地可用 `npm run ci` 一次跑完离线门禁 |
 | 隔离 profile 装载 | 临时 `DSH_HOME` 下 `qwen-allin-test` profile（`dsh plugin add link:...`，起 web `127.0.0.1`）：日志无插件激活错误；带启动 token 的会话 `GET /qwen-token-plan-allin/status` → 200，`provider.registered=true`、`models=25`、`mcp.enabled=false`、`policy=free-only`、`media.enabled=true`、`realtime.supported=true`（Python 3.12.16）；无密钥泄露 |
 | 隔离 profile API 行为 | `POST /credentials` 非法前缀（`sk-ws-` 填入 Token Plan 槽位）→ 400 `WRONG_KEY_TYPE` 且不写入；无 Key 时 `POST /refresh {scope:"models"}` → 200 并报告 `models` 失败、`missing-credential`；页面已引用 `@dsh-gis/dsh-qwen-token-plan-allin/client.js` |
 

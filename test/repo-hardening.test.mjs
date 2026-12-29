@@ -130,7 +130,11 @@ test('CI workflow covers the OS matrix, the 20.10 floor, and the offline gates',
   // Matrix: Ubuntu exercises the declared floor plus current LTS lines; Windows/macOS at least one line.
   assert.match(yaml, /ubuntu-latest/)
   assert.match(yaml, /windows-latest/)
-  assert.match(yaml, /macos-latest/)
+  // macOS is pinned to the Intel image; `macos-latest` (arm64) runners are
+  // frequently not acquired within 15 minutes and cancel the run before steps.
+  assert.match(yaml, /macos-15-intel/)
+  const osMatrix = yaml.match(/^\s*os:\s*\[([^\]]+)\]/m)?.[1] ?? ''
+  assert.equal(osMatrix.includes('macos-latest'), false, 'macOS leg must not use the arm64 macos-latest pool')
   assert.match(yaml, /['"]?20\.10(?:\.0)?['"]?/, "CI must pin the declared Node 20.10 floor explicitly")
   assert.match(yaml, /node-version:/)
   // Gates: syntax, offline unit tests, DOM-free client tests, voice helper, tarball verification.

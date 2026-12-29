@@ -92,7 +92,7 @@ node scripts/probe.mjs           # 可选：实机探针；默认零成本（仅
 
 ## 持续集成
 
-- 工作流：[.github/workflows/ci.yml](.github/workflows/ci.yml)，矩阵为 **ubuntu-latest**（Node 20.10.0 下限 + 20/22/24）与 **windows-latest / macos-latest**（Node 22），`fail-fast: false`。
+- 工作流：[.github/workflows/ci.yml](.github/workflows/ci.yml)，矩阵为 **ubuntu-latest**（Node 20.10.0 下限 + 20/22/24）与 **windows-latest / macos-15-intel**（Node 22），`fail-fast: false`。macOS 固定使用 Intel 镜像以避开 `macos-latest`（arm64）托管 runner 容量不足导致的排队取消（作业未获取到 runner 即失败）。
 - 步骤：`npm run check` → `npm test` → `npm run test:client` → `node scripts/voice-test.mjs --require-python` → `npm run pack:verify`；Python 为 3.12（仅用于实时语音助手的静态/`--check` 测试，不需要音频设备或网络）。
 - 本地没有 CI 环境时可按上面「开发」命令逐项复现；真实浏览器渲染、插槽挂载与实机探针不在 CI 中，需在 DSH 内手动验证。
 
