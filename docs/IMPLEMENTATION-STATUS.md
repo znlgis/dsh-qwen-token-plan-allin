@@ -1,6 +1,6 @@
 # 实施与验收状态（v0.1.0）
 
-> 记录时间：2026-12-29（离线验证数字为收尾时实测；CI 以 `.github/workflows/ci.yml` 为准）。范围：按已确认方案实施 `@dsh-gis/dsh-qwen-token-plan-allin`（`qwen-token-plan-allin`），兼容 DSH `>=0.4.0-rc.1 <0.5.0-0`、Node `>=20.10`。仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>。未发布 npm；未发送任何真实 Token Plan / Harness API 请求（第 3、4 节为作者本机 2026-12-29 的历史 live 记录）。
+> 记录时间：2026-12-29（离线验证数字为收尾时实测；CI 以 `.github/workflows/ci.yml` 为准）。范围：按已确认方案实施 `@dsh-gis/dsh-qwen-token-plan-allin`（`qwen-token-plan-allin`），兼容 DSH `>=0.4.0-rc.1 <0.5.0-0`、Node `>=20.10`。仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>。未发布 npm；本次收尾验证未重新发送真实 Token Plan / Harness API 请求，第 3、4 节为作者本机 2026-12-29 的历史 live 记录（同日后续 OAuth/AK/SK 真实额度实测见 LIVE-PROBE-RESULTS §7–§9）。
 
 ## 1. 已完成
 
@@ -12,7 +12,7 @@
 | 媒体工具 | `qwen_image_generate`、`qwen_video_generate`、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`、`qwen_image_list`（弃用别名）；工作区/大小/下载/续查/manifest/安全校验；`channel=auto|credits|harness`（当前 auto=Credits） | `src/`、`src/register.js` |
 | 决策模型 | `qwen_decide` → `/compatible-mode/v1/systemone`，`decision-model`，choice/score/noul 与图片 | `lib/app.js` |
 | Harness 权益 MCP | 7 个已知服务经 `ctx.mcpManager.register` 动态挂载、`on-demand`、额度守卫与自动挂摘；仅显式 Standard/Pro 或 `allow-overage` 时启用，默认关闭 | `lib/mcp-equity.js`、`lib/budget.js`、`lib/app.js` |
-| 额度 / 预算 | 本地账本（按周期、按能力单位）、两层 Harness 权益与服务免费额度、可选控制台只读查询（`consoleAuth` 默认关闭）、`free-only` 默认拦截、超额显式开启 | `lib/budget.js`、`lib/gateway.js`、`lib/console-auth.js`、`lib/app.js` |
+| 额度 / 预算 | 本地账本（按周期、按能力单位）、Token Plan 权益额度（不查询服务自带免费额度）、可选控制台只读查询（`consoleAuth` 默认关闭）、`free-only` 默认拦截、超额显式开启 | `lib/budget.js`、`lib/gateway.js`、`lib/console-auth.js`、`lib/app.js` |
 | 面板 API / Web Client | `GET /qwen-token-plan-allin/status`、`POST /refresh|/credentials|/config|/login|/login/cancel|/logout|/voice/start|/voice/stop|/voice/status`；`plugins.bundle.config` 八页签面板 + 输入栏徽标 | `lib/app.js`、`client.js`、`locale/*.json`、`icon.svg` |
 | 实时语音 | 本机 Python 助手（官方 WebSocket 协议、16k/24k PCM、VAD、转写、错误脱敏、不自动重连）；缺依赖只提示不安装 | `realtime/qwen_realtime_voice.py`、`realtime/README.md` |
 | Skill / 命令 | 内置 Skill `qwen-token-plan-media`；10 个 `/qwen-*` 命令 | `skill/`、`lib/app.js` |
@@ -22,8 +22,8 @@
 
 | 检查 | 结果 |
 |---|---|
-| `node scripts/check.mjs` | 110/110 文件语法通过 |
-| `node scripts/test.mjs` | 核心 130/130（15 文件）+ 媒体 347/347（23 文件）= 477 项全部通过；不触网、不需 Key |
+| `node scripts/check.mjs` | 111/111 文件语法通过 |
+| `node scripts/test.mjs` | 核心 134/134 + 媒体 351/351 = 485 项全部通过；不触网、不需 Key |
 | `node docs/client-tests/run.mjs` | 14/14 套件通过（原有 11 套 + `i18n_parity`、`a11y_redaction`、`robustness_state`：COPY↔locale 一致性、脱敏/无障碍、状态竞态与重复点击回归） |
 | `node scripts/voice-test.mjs` | 21 passed / 0 failed / 1 skipped（依赖已齐全时跳过缺依赖用例；静态、`py_compile`、参数/环境行为；不联网、不打开音频设备） |
 | `node scripts/verify-pack.mjs` | `pack: 136 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
@@ -56,23 +56,23 @@
 | Python 依赖 | 已安装 `websockets 17.4`、`sounddevice 0.5.6`（`certifi` 已有 2026.11.20）；`realtime/qwen_realtime_voice.py --check` 返回 `ok:true`，`audio.input=true`、`audio.output=true`、`problems=[]`；真实语音对话尚未进行 |
 | 套餐配置 | 隔离 profile 与 desktop profile 均写入 `plan: personal-pro`、`harnessPolicy: free-only`、`allowOverage: false`、`consoleAuth: false`；`/status` 返回 `tier=个人版 Pro`、本地估算月额度 `200000` Credits（`lib/gateway.js` 内置快照已按官方 2026-11-09 调整更新） |
 | Harness MCP DSH 挂载 | 修复为 `ctx.inject(['mcpManager'], …)` 后，隔离 profile（Pro）7 个服务全部 `connected`/`mounted=true`：EnhancedSearch、VerticalSearch、WebFetch、CodeInterpreter、TextGenerateSpeech、SpeechGenerateText、TextGenerateImage；`EnhancedSearch/search_pro` 实调 200 成功 |
-| OAuth / 控制台额度 | 启用 `consoleAuth` 后 `/login` 能打开官方阿里云 OAuth 登录页；用户**没有阿里云账号、明确不需要 OAuth**，已取消登录（`loginState=cancelled`）并恢复 `consoleAuth: false`；`/login` 返回 `not-available`。未配置 AK/SK，因此控制台真实额度查询未启用、未实测，当前显示本地估算 |
+| OAuth / 控制台额度 | 当天后续已分别用 OAuth 2.0 PKCE 与系统级只读 AK/SK 实测成功：真实套餐 Credits（Pro 200,000）与 7 项权益余额均来自网关（`tier.source=gateway`）；用户随后退出 OAuth 授权，桌面端改走 AK/SK。详见 LIVE-PROBE-RESULTS §7–§9；跨天续期与逐笔扣减核对未验 |
 | desktop profile 安装（历史记录） | 当时通过插件管理器安装到作者本机 desktop profile：`~/.dsh/profiles/desktop/package.json` 含指向本地仓库目录的 `link:` 依赖（仓库目录后更名为 `dsh-qwen-token-plan-allin`）与 bundle 项；`cordis.patch.yml` 追加本插件行（Pro/free-only/consoleAuth=false），原文件备份为 `cordis.patch.yml.bak-qwen-allin`。安装结果 `application: restart-required`（当时运行中的 desktop 进程尚未加载新插件） |
 
 ## 5. 未验证 / 限制（必须知悉）
 
 - **桌面 DSH 激活待重启**：安装已落盘，但当前运行的 desktop 实例未加载；重启后需在新会话确认 Plugins 页标题/图标/详情、模型选择器中的 `qwen-token-plan-allin`、面板 8 页签与输入栏徽标，以及 Harness MCP 7/7 connected（真实页面渲染与 `/qwen-*` 命令展示尚未目测）。
-- **控制台真实额度**：未配置只读 AK/SK、无 OAuth 账号，`consoleAuth` 保持关闭；额度/权益数字为本地估算；如需真实余额可配置只读 RAM AK/SK 并开启 `consoleAuth`。
+- **控制台真实额度**：OAuth 与系统级只读 AK/SK 均已实测拉到真实套餐 Credits 与权益余额（见 LIVE-PROBE-RESULTS §7–§9）；未做的是权益扣减逐笔核对与 OAuth 跨天续期验证。仓库默认 `consoleAuth: false`，需显式开启才查询。
 - **实时语音真实对话**：依赖和音频设备自检通过，但尚未开口实测。
-- **Harness 两层额度扣减与媒体自动路由**：MCP 挂载与工具调用已验，但未核对控制台权益余额扣减；`channel:auto` 仍回退 Credits（Harness 媒体自动路由未接通）。
+- **Harness 权益额度扣减与媒体自动路由**：MCP 挂载与工具调用已验，但未核对控制台权益余额扣减；`channel:auto` 仍回退 Credits（Harness 媒体自动路由未接通）。插件已移除服务自带免费额度（第一层）的获取与展示，不展示该层扣减。
 - **面板/徽标真实浏览器渲染、插件重载行为、`/qwen-*` 命令展示**：仅离线契约/客户端测试与页面引用检查。
 - **部分模型参数与团队版**：`_estimated` 规格、Kimi/MiniMax/GLM-5.x、思考档位逐档、`prompt_cache_key`、视觉图片输入端到端、HappyWan 专有参数/45s/编辑延长、团队版模型等未逐一实测。
 - **未发布 npm**；作者本机当时已停止隔离测试服务，临时 `DSH_HOME` 位于 `%TEMP%\dsh-qwen-allin-home`（仅用于复测，非仓库内容）。
-- **费用提醒**：两轮 live 已验证的 Credits 调用 + Harness 权益/按量调用请以控制台账单与 Harness 权益用量为准（用户为 Pro，Harness 优先抵扣免费额度）。
+- **费用提醒**：两轮 live 已验证的 Credits 调用 + Harness 权益/按量调用请以控制台账单与 Harness 权益用量为准（用户为 Pro，Harness 优先抵扣 Token Plan 权益额度；服务层免费额度由阿里云侧处理，本插件不查询）。
 
 ## 6. 下一步（待用户确认/操作）
 
 1. **在已加载本插件的 DSH 会话中确认**：Plugins 页标题/图标/详情、模型选择器中的 `qwen-token-plan-allin`、面板 8 页签与输入栏徽标，以及 Harness MCP 7/7 connected（真实浏览器渲染与插槽挂载尚未由自动化覆盖）。
-2. 需要真实额度时：配置只读 RAM AK/SK（`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`）并将 `consoleAuth` 设为 `true`（不启用 OAuth）。
+2. 需要真实额度时：配置只读 RAM AK/SK（`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`）或完成 OAuth，并将 `consoleAuth` 设为 `true`；仓库默认仍为 `false`。
 3. 实时语音实测需用户使用本机麦克风/扬声器运行 `/qwen-voice`（或面板启动）。
 4. 如需要，再接通 Harness 媒体自动路由（`callHarness` 映射）并发布 npm。

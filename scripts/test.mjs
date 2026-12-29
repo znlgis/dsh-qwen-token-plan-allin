@@ -16,8 +16,15 @@ let failed = 0
 const run = (files, label) => {
   if (files.length === 0) { console.log(`${label}: no tests`); return }
   console.log(`\n== ${label}: ${files.length} file(s) ==`)
-  try { execFileSync(process.execPath, ['--test', ...files.map((f) => join(ROOT, 'test', f))], { cwd: ROOT, stdio: 'inherit' }) }
-  catch { failed = 1 }
+  // Run test files one at a time: several suites assert wall-clock bounds and write
+  // shared temp ledgers, so parallel workers add flakiness on small CI runners.
+  try {
+    execFileSync(process.execPath, ['--test', '--test-concurrency=1', ...files.map((f) => join(ROOT, 'test', f))], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      timeout: 300_000,
+    })
+  } catch { failed = 1 }
 }
 run(core, 'core')
 const mediaFiles = all.filter((n) => media.has(n))

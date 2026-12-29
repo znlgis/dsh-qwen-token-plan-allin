@@ -144,3 +144,15 @@ test('forgetting an absent task leaves the file byte-identical', async () => {
   await forgetPendingTask(directory, 'absent')
   assert.equal(await readFile(join(directory, '.pending-tasks.json'), 'utf8'), before)
 })
+
+test('prototype-named task ids never pollute the ledger or its lookups', async () => {
+  const directory = await freshDir('proto')
+  await rememberPendingTask(directory, '__proto__', { model: 'evil' })
+  await rememberPendingTask(directory, 'constructor', { model: 'evil' })
+  await rememberPendingTask(directory, 'task-ok', { model: 'm' })
+  const tasks = await readPendingTasks(directory)
+  assert.deepEqual(tasks, { 'task-ok': { model: 'm' } })
+  assert.equal(Object.getPrototypeOf(tasks), Object.prototype, 'reading must not mutate a prototype')
+  await forgetPendingTask(directory, 'task-ok')
+  assert.deepEqual(await readPendingTasks(directory), {})
+})

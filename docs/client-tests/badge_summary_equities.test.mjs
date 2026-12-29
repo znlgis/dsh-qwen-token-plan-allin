@@ -21,7 +21,7 @@ async function testAllEquitiesAndRefresh() {
   let creditsRemaining = 199000;
   const status = () => baseStatus({
     tier: { specCode: "pro", label: "个人版 Pro", source: "gateway", credits: { total: 200000, used: 200000 - creditsRemaining, remaining: creditsRemaining, unit: "Credits", percentage: 0.5 }, resetAt: "2027-01-29T03:19:50.000Z", fetchedAt: "2026-12-29T05:00:00.000Z", error: null },
-    usage: { periodAnchor: "2027-01-29T03:19:50.000Z", periodAnchorSource: "gateway", totalCalls: 5, byEquity: {}, byService: {}, equities, serviceQuotas: [], chargeSources: {} },
+    usage: { periodAnchor: "2027-01-29T03:19:50.000Z", periodAnchorSource: "gateway", totalCalls: 5, byEquity: {}, equities, chargeSources: {} },
   });
   const h = await setup({ mount: "badge", handler: (req) => {
     if (req.path === "/qwen-token-plan-allin/status") return { status: 200, body: status() };

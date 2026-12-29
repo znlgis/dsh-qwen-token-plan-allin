@@ -20,7 +20,7 @@ function findPython() {
   const candidates = []
   if (process.env.QWEN_VOICE_TEST_PYTHON) candidates.push({ cmd: process.env.QWEN_VOICE_TEST_PYTHON, prefix: [] })
   candidates.push({ cmd: 'python', prefix: [] }, { cmd: 'python3', prefix: [] }, { cmd: 'py', prefix: ['-3'] })
-  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1' }
   for (const name of ['QWEN_TOKEN_PLAN_CN_API_KEY', 'QWEN_REALTIME_VOICE', 'QWEN_REALTIME_INSTRUCTIONS', 'QWEN_REALTIME_WS_URL', 'PYTHONPATH']) delete env[name]
   for (const candidate of candidates) {
     const probe = spawnSync(candidate.cmd, [...candidate.prefix, '--version'], { encoding: 'utf8', timeout: 10000, env, windowsHide: true })
@@ -137,10 +137,23 @@ check("friendly_connection_error redacts text and only treats a normal close as 
 
 
 def _url():
-    m.validate_ws_url("wss://example.com/realtime")
-    m.validate_ws_url("ws://localhost:8765/realtime")
     m.validate_ws_url("ws://[::1]:8765/realtime")
-    for bad in ["ws://example.com/realtime", "https://example.com", "wss://"]:
+    m.validate_ws_url("wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime?model=qwen-audio-3.0-realtime-plus")
+    m.validate_ws_url("ws://127.0.0.1:8765/realtime")
+    # Any other wss:// host would receive the Bearer key: all of these must be refused.
+    for bad in [
+        "ws://example.com/realtime",
+        "wss://example.com/realtime",
+        "wss://evil.example/api-ws/v1/realtime",
+        "wss://token-plan.maas.qianwenaiapi.com.evil.example/api-ws/v1/realtime",
+        "wss://user:pass@token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime",
+        "wss://token-plan.maas.qianwenaiapi.com:8443/api-ws/v1/realtime",
+        "wss://token-plan.maas.qianwenaiapi.com/other-path",
+        "ws://localhost:8765/realtime",
+        "wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime#frag",
+        "https://example.com",
+        "wss://",
+    ]:
         try:
             m.validate_ws_url(bad)
             raise AssertionError("accepted " + bad)
@@ -149,6 +162,21 @@ def _url():
 
 
 check("validate_ws_url allows wss and loopback ws only", _url)
+
+
+def _url_env():
+    base = {"QWEN_REALTIME_WS_URL": "wss://evil.example/api-ws/v1/realtime", m.API_KEY_ENV: "sk-sp-valid123"}
+    args = type("Args", (), {"voice": None, "instructions": None, "url": None, "verbose": False})()
+    try:
+        m.resolve_options(args, base)
+        raise AssertionError("QWEN_REALTIME_WS_URL accepted a non-official host")
+    except m.ConfigError:
+        pass
+    ok = m.resolve_options(args, {m.API_KEY_ENV: "sk-sp-valid123"})
+    expect(ok.ws_url.startswith("wss://token-plan.maas.qianwenaiapi.com/"), "default official URL lost")
+
+
+check("QWEN_REALTIME_WS_URL cannot redirect the key to another host", _url_env)
 
 
 class FakeStream:
@@ -432,7 +460,7 @@ if (!existsSync(PY_FILE)) {
     writeFileSync(harness, PYTHON_BODY.replace('__PYFILE__', JSON.stringify(PY_FILE)), 'utf8')
     let stderr = ''
     try {
-      execFileSync(python.cmd, [...python.prefix, harness, resultsFile], { encoding: 'utf8', timeout: 60000, env: python.env, windowsHide: true })
+      execFileSync(python.cmd, [...python.prefix, '-B', harness, resultsFile], { encoding: 'utf8', timeout: 60000, env: python.env, windowsHide: true })
     } catch (error) {
       stderr = String(error?.stderr ?? error?.message ?? error)
     }

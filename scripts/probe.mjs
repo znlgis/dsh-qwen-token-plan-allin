@@ -23,6 +23,10 @@ import path from 'node:path'
 const args = new Set(process.argv.slice(2))
 const jsonAt = process.argv.indexOf('--json')
 const reportFile = jsonAt >= 0 ? process.argv[jsonAt + 1] : null
+if (jsonAt >= 0 && (!reportFile || reportFile.startsWith('--'))) {
+  console.error('--json requires an output file path (e.g. --json report.json)')
+  process.exit(2)
+}
 const PAID = args.has('--paid') && args.has('--yes')
 const NO_IMAGE = args.has('--no-image')
 const NO_RESPONSES = args.has('--no-responses')
@@ -64,8 +68,8 @@ const fileRefs = readCredsFromFile()
 const resolveRef = (names) => { for (const n of names) { const v = (process.env[n] ?? fileRefs[n] ?? '').trim(); if (v) return { ref: n, value: v } } return null }
 const tp = resolveRef(['QWEN_TOKEN_PLAN_CN_API_KEY', 'QWEN_TOKEN_PLAN_API_KEY', 'TOKEN_PLAN_API_KEY'])
 const payg = resolveRef(['BAILIAN_PAYG_API_KEY', 'QWEN_MCP_KEY'])
-const mask = (v) => typeof v === 'string' && v ? v.slice(0, 6) + '…' + v.slice(-4) : null
-const report = { generatedAt: new Date().toISOString(), paid: PAID, video: WANT_VIDEO, keys: { tokenPlan: tp ? { ref: tp.ref, masked: mask(tp.value), prefixOk: tp.value.startsWith('sk-sp-') } : null, payg: payg ? { ref: payg.ref, masked: mask(payg.value), prefixOk: payg.value.startsWith('sk-ws-') || payg.value.startsWith('sk-') } : null }, checks: [] }
+// Never record key fragments (not even a partial mask) in the console or the report.
+const report = { generatedAt: new Date().toISOString(), paid: PAID, video: WANT_VIDEO, keys: { tokenPlan: tp ? { ref: tp.ref, prefixOk: tp.value.startsWith('sk-sp-') } : null, payg: payg ? { ref: payg.ref, prefixOk: payg.value.startsWith('sk-ws-') || payg.value.startsWith('sk-') } : null }, checks: [] }
 
 async function call(name, url, init) {
   const started = Date.now()
@@ -88,8 +92,8 @@ async function call(name, url, init) {
 }
 
 console.log('Qwen Token Plan probe —', PAID ? 'PAID mode (--paid --yes)' : 'zero-cost mode', WANT_VIDEO ? '+ video' : '')
-console.log('token-plan key:', tp ? `${tp.ref} ${mask(tp.value)} prefixOk=${tp.value.startsWith('sk-sp-')}` : 'NOT CONFIGURED')
-console.log('payg key:', payg ? `${payg.ref} ${mask(payg.value)} prefixOk=${payg.value.startsWith('sk-ws-') || payg.value.startsWith('sk-')}` : 'not configured')
+console.log('token-plan key:', tp ? `${tp.ref} prefixOk=${tp.value.startsWith('sk-sp-')}` : 'NOT CONFIGURED')
+console.log('payg key:', payg ? `${payg.ref} prefixOk=${payg.value.startsWith('sk-ws-') || payg.value.startsWith('sk-')}` : 'not configured')
 
 if (!tp) { console.error('No Token Plan key found (env or ~/.dsh/.credentials.yaml refs).'); process.exit(2) }
 if (!tp.value.startsWith('sk-sp-')) { console.error('Token Plan key must start with sk-sp-; refusing to call anything.'); process.exit(2) }
@@ -159,7 +163,15 @@ if (WANT_MCP) {
   }
 }
 
-if (reportFile) { writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n'); console.log('report written:', reportFile) }
+if (reportFile) {
+  try {
+    writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n')
+    console.log('report written:', reportFile)
+  } catch (error) {
+    console.error('could not write report:', error?.message ?? String(error))
+    process.exit(1)
+  }
+}
 const failed = report.checks.filter((c) => !c.ok).length
 console.log(`summary: ${report.checks.length - failed}/${report.checks.length} checks ok${PAID ? '' : ' (zero-cost mode; re-run with --paid --yes for paid probes)'}`)
-process.exit(0)
+process.exit(failed > 0 ? 1 : 0)

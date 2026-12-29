@@ -20,6 +20,16 @@ const fullEquities = () => ALL.map((key) => ({ key, available: key === 'tts' ? 5
 const proTier = () => ({ specCode: 'pro', quota: { pro: { monthly: 200000, five_hour: 12000 } }, usage: { per1MonthPercentage: 1, per1MonthResetTime: Date.now() + 10 * 86400000 }, subscription: { remainingDays: 10 }, fetchedAt: Date.now() })
 const ev = (key, extra = {}) => ({ type: key, ...extra })
 
+/** Poll for an async mount/unmount instead of assuming a fixed delay is enough. */
+async function waitFor(check, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (check()) return true
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  return check()
+}
+
 function makeBudget(name, { budgets = {}, overage = false } = {}) {
   const b = new HarnessBudget({ config: { harnessBudget: {}, tier: 'pro', overage, budgets, equityFreshMinutes: 15 }, filePath: path.join(home, name) })
   b.setTier(proTier())
@@ -52,7 +62,7 @@ function setup(budget, extra = {}) {
 test('a budget-capped benefit is unmounted on refresh even when free quota remains', async () => {
   const budget = makeBudget('gate-mount.json', { budgets: { search_pro: 1 } })
   const { mcp, registered } = setup(budget)
-  await new Promise((r) => setTimeout(r, 30))
+  await waitFor(() => registered.has('EnhancedSearch'))
   assert.equal(registered.has('EnhancedSearch'), true, 'all services mount initially')
   assert.equal(registered.has('WebFetch'), true)
   budget.record('search_pro', 1)
@@ -68,8 +78,8 @@ test('a budget-capped benefit is unmounted on refresh even when free quota remai
 
 test('guard blocks a dispatch over the monthly budget and reports the budget numbers', async () => {
   const budget = makeBudget('gate-guard.json', { budgets: { tts: 10 } })
-  const { mcp, guards } = setup(budget)
-  await new Promise((r) => setTimeout(r, 30))
+  const { mcp, guards, registered } = setup(budget)
+  await waitFor(() => guards.length === 1 && registered.has('TextGenerateSpeech'))
   assert.equal(guards.length, 1)
   const guard = guards[0]
   const exec = { tool: { name: 'mcp__TextGenerateSpeech__bailian_tts' }, arguments: { text: '12345678901' }, callId: 'c1' }
@@ -92,7 +102,7 @@ test('allow-overage lets calls through after the free quota is spent but the mon
   const budget = makeBudget('gate-over.json', { budgets: { search_pro: 2 }, overage: true })
   budget.setEquities([{ key: 'search_pro', available: 0, total: 500 }])
   const { mcp, guards, registered } = setup(budget)
-  await new Promise((r) => setTimeout(r, 30))
+  await waitFor(() => guards.length === 1 && registered.has('EnhancedSearch'))
   assert.equal(registered.has('EnhancedSearch'), true, 'overage keeps the service mounted after free quota is zero')
   const guard = guards[0]
   // No callId here: pendingCalls would otherwise treat the simulated calls as in-flight and delay the unmount.
@@ -111,13 +121,13 @@ test('without overage the guard blocks when free quota is zero and names the fre
   // still mounted (the 10-minute refresh window): the dispatch-time guard must refuse it.
   const budget = makeBudget('gate-free.json', { budgets: { search_pro: 100 } })
   const { mcp, guards, registered } = setup(budget)
-  await new Promise((r) => setTimeout(r, 30))
+  await waitFor(() => guards.length === 1 && registered.has('EnhancedSearch'))
   assert.equal(registered.has('EnhancedSearch'), true, 'mounted while free quota is available')
   budget.setEquities([{ key: 'search_pro', available: 0, total: 500 }])
   const reason = guards[0]({ tool: { name: 'mcp__EnhancedSearch__search' }, arguments: {} })
   assert.ok(reason && /权益额度不足（search_pro）/.test(reason.reason), JSON.stringify(reason))
   assert.match(reason.reason, /已拦截以避免按量付费/)
-  await new Promise((r) => setTimeout(r, 10))
+  await waitFor(() => !registered.has('EnhancedSearch'))
   assert.equal(registered.has('EnhancedSearch'), false, 'the queued refresh unmounts the exhausted service')
   mcp.dispose()
 })
@@ -125,7 +135,7 @@ test('without overage the guard blocks when free quota is zero and names the fre
 test('a budget for one benefit does not affect another service', async () => {
   const budget = makeBudget('gate-isolation.json', { budgets: { search_pro: 0 } })
   const { mcp, guards, registered } = setup(budget)
-  await new Promise((r) => setTimeout(r, 30))
+  await waitFor(() => guards.length === 1 && registered.has('WebFetch') && !registered.has('EnhancedSearch'))
   assert.equal(registered.has('EnhancedSearch'), false, 'zero budget unmounts EnhancedSearch')
   assert.equal(registered.has('WebFetch'), true, 'WebFetch without a configured cap stays mounted')
   const guard = guards[0]

@@ -28,8 +28,9 @@ Suites:
   popover, Esc/outside-click close, English badge.
 - `badge_provider.test.mjs` — composer badge visibility follows the selected model provider
   (`qwen-token-plan-allin` only), including modelDirectories subscription and projection fallback.
-- `badge_summary_equities.test.mjs` — summary popover lists all 7 Harness equities and the
-  refresh button calls `POST /refresh` and adopts the new snapshot with two-decimal Credits.
+- `badge_summary_equities.test.mjs` — summary popover lists all 7 Token Plan benefit equities
+  (service free quotas are no longer rendered) and the refresh button calls `POST /refresh`
+  and adopts the new snapshot with two-decimal Credits.
 - `edge.test.mjs` — reload polling timeout + manual recovery, credential response without
   full status, login error, voice HTTP error, left-seat popover alignment.
 - `budget_pause_status.test.mjs` — policy tab per-benefit budget usage/exhausted state,
@@ -45,11 +46,12 @@ Suites:
   controls, switch roles, badge dialog semantics, React escaping / no raw HTML sinks.
 - `robustness_state.test.mjs` — same-tick stop/start status refetch and late aborted response
   ignore, double-click dedupe, media dirty-marker revert, `consoleAuth` status handling,
-  login URL scheme guard, real Host `mcp.reason` localization, `dev.liveVerified` /
-  `dev.testedLive` compatibility, badge notice reset, localized partial-refresh notices.
+  login URL scheme guard, real Host `mcp.reason` localization, legacy `dev.liveVerified` /
+  `dev.testedLive` / `usage.serviceQuotas` payloads silently ignored (only `dev.noKey`
+  renders), badge notice reset, localized partial-refresh notices (plan/equities/models only).
 
 Each suite is self-contained (`node docs/client-tests/<suite>` from the package root);
-`run.mjs` registers the suites in order and exits non-zero if any fails. CI runs
+`run.mjs` auto-discovers every `*.test.mjs` suite in this directory (sorted) and exits non-zero if any fails. CI runs
 `npm run test:client` on ubuntu/windows/macos.
 
 Notes: this is a DOM-free approximation of React, not a browser test. Real slot mounting,

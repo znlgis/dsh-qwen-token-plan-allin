@@ -171,6 +171,36 @@ test('a video download rejects an empty body and identifies mp4 by default', asy
   assert.equal(downloaded.mediaType, 'video/mp4')
 })
 
+test('image and video downloads refuse non-https, embedded credentials and private hosts', async () => {
+  for (const bad of ['http://cdn.example/a.png', 'https://user:pass@cdn.example/a.png', 'https://127.0.0.1/a.png', 'https://localhost/a.png', 'file:///etc/passwd']) {
+    await assert.rejects(() => downloadImage(bad, undefined, 1024, async () => { throw new Error('fetch must not run') }), (error) => error.code === 'QWEN_IMAGE_BAD_URL', 'image ' + bad)
+    await assert.rejects(() => downloadVideo(bad, undefined, 1024, async () => { throw new Error('fetch must not run') }), (error) => error.code === 'QWEN_VIDEO_BAD_URL', 'video ' + bad)
+  }
+})
+
+test('media downloads validate every redirect hop and cap the hop count', async () => {
+  const seen = []
+  const redirect = (location) => async (url, init) => { seen.push([String(url), init?.redirect]); return new Response(null, { status: 302, headers: { location } }) }
+  await assert.rejects(() => downloadImage('https://cdn.example/a.png', undefined, 1024, redirect('http://127.0.0.1/admin')), (error) => error.code === 'QWEN_IMAGE_BAD_URL')
+  await assert.rejects(() => downloadImage('https://cdn.example/a.png', undefined, 1024, redirect('https://user:pass@cdn.example/b.png')), (error) => error.code === 'QWEN_IMAGE_BAD_URL')
+  await assert.rejects(() => downloadVideo('https://cdn.example/a.mp4', undefined, 1024, redirect('http://evil.example/b.mp4')), (error) => error.code === 'QWEN_VIDEO_BAD_URL')
+  assert.equal(seen[0][1], 'manual', 'redirects must be followed manually so each hop is re-validated')
+  let hops = 0
+  const loop = async () => { hops += 1; return new Response(null, { status: 302, headers: { location: 'https://cdn.example/again' } }) }
+  await assert.rejects(() => downloadImage('https://cdn.example/a.png', undefined, 1024, loop), (error) => error.code === 'QWEN_IMAGE_DOWNLOAD_FAILED' && /redirected more than/.test(error.message))
+  assert.equal(hops, 6, 'one initial request + five followed redirects before refusing')
+})
+
+test('a same-host https redirect is followed and the final image is validated', async () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24)])
+  const first = async () => new Response(null, { status: 301, headers: { location: '/moved.png' } })
+  const second = async () => new Response(png, { headers: { 'content-type': 'image/png' } })
+  const fetchImpl = async (url, init) => (init?.redirect === 'manual' && String(url).endsWith('/a.png') ? first() : second())
+  const { data, mediaType } = await downloadImage('https://cdn.example/a.png', undefined, 1024, fetchImpl)
+  assert.equal(mediaType, 'image/png')
+  assert.equal(data.byteLength, png.byteLength)
+})
+
 test('the generation request states only the parameters that were given', async () => {
   let seen
   globalThis.fetch = async (url, init) => { seen = JSON.parse(init.body); return jsonResponse({ output: { choices: [] } }) }

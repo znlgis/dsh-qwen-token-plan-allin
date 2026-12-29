@@ -1,4 +1,4 @@
-# 千问 Token Plan 一站式 DSH 插件 · 方案（待确认）
+# 千问 Token Plan 一站式 DSH 插件 · 方案（历史存档）
 
 > 状态：**历史设计提案（已实施，以下为实施前存档）**。调研日期：2026-12-29。基线环境：作者本机 DSH `0.4.0-rc.1`（desktop profile）。
 > 最终交付的包名为 **`@dsh-gis/dsh-qwen-token-plan-allin`**（旧称 `dsh-qwen-token-plan-all-in`，仅保留在本存档正文中），仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>；当前实现与验证状态见 [`README.md`](../README.md) 与 [`IMPLEMENTATION-STATUS.md`](IMPLEMENTATION-STATUS.md)。

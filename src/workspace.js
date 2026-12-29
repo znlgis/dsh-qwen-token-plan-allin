@@ -93,7 +93,8 @@ export async function writeUniqueFile(directory, stem, extension, data) {
   for (let attempt = 1; attempt <= 50; attempt += 1) {
     const path = join(directory, attempt === 1 ? stem + extension : stem + '-' + attempt + extension)
     try {
-      await writeFile(path, data, { flag: 'wx' })
+      // Generated media and manifests stay private (0600); output_dir may be shared.
+      await writeFile(path, data, { flag: 'wx', mode: 0o600 })
       return path
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error
@@ -109,7 +110,7 @@ export async function writeUniqueFile(directory, stem, extension, data) {
 export async function appendManifest(directory, entries) {
   const file = join(directory, MANIFEST_FILE)
   if (entries.length === 0) return file
-  await appendFile(file, entries.map((entry) => JSON.stringify(entry)).join(String.fromCharCode(10)) + String.fromCharCode(10))
+  await appendFile(file, entries.map((entry) => JSON.stringify(entry)).join(String.fromCharCode(10)) + String.fromCharCode(10), { mode: 0o600 })
   return file
 }
 

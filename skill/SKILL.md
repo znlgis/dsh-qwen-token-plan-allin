@@ -32,10 +32,10 @@ metadata:
 
 | 工具 | 用途 | 通道 / 计费 |
 |---|---|---|
-| `qwen_image_generate` | 文生图、参考图编辑/多图融合、框选编辑、批量 prompt / 组图；保存到工作区并登记清单 | `channel=auto` 时先 Harness 免费额度（若宿主注入且可用），否则 Credits；不自动 88 折 |
-| `qwen_video_generate` | 文生/首帧/首尾帧/参考图/参考视频/参考音频/文件/链接视频；异步提交、`task_id` 续查与补下载；wan3.0 / HappyHorse / HappyWan | 默认 Credits；仅当宿主提供可用 Harness 通道且用户显式选择时才走 Harness（按量需显式开启） |
-| `qwen_tts_synthesize` | 文本→音频（TTS），返回落盘路径、字节数、格式与 usage | 默认 Credits；`channel=auto` 且宿主提供 Harness 时优先免费额度 |
-| `qwen_asr_transcribe` | 本地工作区音频或 https URL → 转写文本/句级信息（非实时，≤5 分钟） | 本地文件只能 Credits；https URL 在 `auto` 下可由宿主路由 Harness |
+| `qwen_image_generate` | 文生图、参考图编辑/多图融合、框选编辑、批量 prompt / 组图；保存到工作区并登记清单 | 当前版本 `channel=auto`/`credits` 都走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用；不自动 88 折 |
+| `qwen_video_generate` | 文生/首帧/首尾帧/参考图/参考视频/参考音频/文件/链接视频；异步提交、`task_id` 续查与补下载；wan3.0 / HappyHorse / HappyWan | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
+| `qwen_tts_synthesize` | 文本→音频（TTS），返回落盘路径、字节数、格式与 usage | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
+| `qwen_asr_transcribe` | 本地工作区音频或 https URL → 转写文本/句级信息（非实时，≤5 分钟） | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
 | `qwen_media_list` | 统一读取图像/视频/音频产物清单（兼容旧 `qwen_image_list`/旧 manifest） | 只读本地，不消耗 Credits |
 | `qwen_image_list` | `qwen_media_list` 的**弃用别名**（保留一个版本兼容）；新调用用 `qwen_media_list` | 只读本地 |
 | `qwen_decide` | 决策模型 `decision-model`：choice / score / noul 结构化判定，支持图片输入与多个问题 | 仅 Credits（`sk-sp-`） |
@@ -109,7 +109,7 @@ metadata:
 | 429 insufficient_quota | Credits/用量包用尽 | **立即停止**；不转按量、不重试；等待订阅月重置/买用量包/升级套餐，并告知用户 |
 | 429 限流（非额度） | 并发/频率限制 | 等约 60 秒最多重试一次，降低并发 |
 | 5xx / 超时 / 下载失败 | 服务端偶发或网络 | 只读/查询类可稍后重试一次；视频用 `task_id` 续查补下载（不重新提交）；不要重复提交付费任务 |
-| Harness 免费额度用尽 / 未达资格 | `free-only` 下 Harness 通道停用，或未配置/无资质 | 回落 Credits（若可用）；不要自动改走 88 折按量；提示用户可在面板显式开启超额并设预算 |
+| Harness 权益额度用尽 / 未达资格 | `free-only` 下 Harness 通道停用，或未配置/无资质 | 回落 Credits（若可用）；不要自动改走 88 折按量；提示用户可在面板显式开启超额并设预算 |
 | 视觉/音频素材不可读或越界 | 路径不在会话工作区、文件过大、格式不支持 | 说明限制；把素材转成工作区内合规格式/大小，或改为公网 URL；不要绕过工作区与大小校验 |
 
 ## 5. 交付与汇报

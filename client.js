@@ -80,7 +80,6 @@ window.__ModuleLoader__.load({
     "source.environment": "环境变量",
     "source.alias": "旧别名",
     "source.none": "无",
-    "charge.service": "服务免费额度",
     "charge.equity": "Token Plan 权益",
     "charge.paid": "88 折按量",
     "charge.credits": "模型 Credits",
@@ -88,7 +87,6 @@ window.__ModuleLoader__.load({
     "charge.paused": "通道已暂停",
     "refresh.scope.plan": "套餐额度",
     "refresh.scope.equities": "Harness 权益",
-    "refresh.scope.serviceQuotas": "服务免费额度",
     "refresh.scope.models": "模型目录",
     "charge.unknown": "计费来源未知",
     "tabs.overview": "概览",
@@ -109,7 +107,6 @@ window.__ModuleLoader__.load({
     "badge.creditsUnknown": "Credits 未知",
     "badge.popoverTitle": "千问 Token Plan 摘要",
     "badge.equityTitle": "Harness 权益",
-    "badge.quotaTitle": "服务免费额度",
     "badge.openFull": "打开插件详情页可查看完整面板：凭据、模型、预算与诊断。",
     "badge.refresh": "刷新额度",
     "badge.refreshing": "刷新中…",
@@ -127,7 +124,6 @@ window.__ModuleLoader__.load({
     "panel.staleError": "刷新失败，当前保留上次数据",
     "panel.retry": "重试",
     "panel.version": "版本 {version}",
-    "panel.notLive": "尚未使用真实 Key 完成联调验证",
     "panel.noKey": "尚未配置 Token Plan Key，模型与媒体功能暂不可用",
     "panel.refresh": "立即刷新",
     "panel.refreshing": "刷新中…",
@@ -150,21 +146,17 @@ window.__ModuleLoader__.load({
     "overview.periodAnchorSource": "周期来源",
     "overview.totalCalls": "总调用次数",
     "overview.byEquity": "按权益",
-    "overview.byService": "按服务",
-    "overview.harnessTitle": "两层 Harness 权益额度",
-    "overview.harnessHint": "第一层是服务自带免费额度（账号级、可能到期）；第二层是 Token Plan 权益免费额度（按月）。超出后的 88 折按量默认关闭，不占 Credits。",
-    "overview.equitiesLayer": "第二层 · Token Plan 权益额度",
-    "overview.quotasLayer": "第一层 · 服务自带免费额度",
+    "overview.harnessTitle": "Token Plan 权益额度",
+    "overview.harnessHint": "按月的 Token Plan 权益免费额度（Harness 各权益独立计量）。超出后的 88 折按量默认关闭，不占 Credits。",
+    "overview.equitiesLayer": "Token Plan 权益额度",
     "overview.equity": "权益",
     "overview.used": "已用",
     "overview.remaining": "剩余",
     "overview.total": "总量",
     "overview.unit": "单位",
     "overview.source": "来源",
-    "overview.expiresAt": "到期时间",
     "overview.charge": "计费来源",
     "overview.emptyEquities": "暂无权益额度数据",
-    "overview.emptyQuotas": "暂无服务免费额度数据",
     "overview.warningsTitle": "警告",
     "overview.conflictsTitle": "冲突",
     "overview.noWarnings": "没有警告或冲突",
@@ -219,7 +211,7 @@ window.__ModuleLoader__.load({
     "creds.err.emptyAk": "请输入阿里云 AccessKey ID",
     "creds.err.emptySk": "请输入阿里云 AccessKey Secret",
     "creds.consoleTitle": "控制台只读授权（可选增强）",
-    "creds.consoleDesc": "用于查询真实套餐 Credits 与两层 Harness 权益额度。非官方接口，失败会自动降级为本地估算，不影响核心功能。",
+    "creds.consoleDesc": "用于查询真实套餐 Credits 与 Harness 权益额度。非官方接口，失败会自动降级为本地估算，不影响核心功能。",
     "creds.consoleDefaultOff": "consoleAuth 默认关闭：需在插件配置中显式启用后，这里才能发起登录；未启用时显示“未启用”。",
     "creds.consoleUnsupported": "未启用：当前 Host 未提供控制台授权能力（consoleAuth 关闭或环境不支持）。",
     "creds.consoleMode": "授权模式",
@@ -286,7 +278,7 @@ window.__ModuleLoader__.load({
     "models.visibilityFailed": "模型显示设置保存失败",
     "models.empty": "当前目录中没有可显示的对话模型",
     "policy.title": "预算与策略",
-    "policy.desc": "默认免费额度优先、用尽即停；超额按量、各权益月度预算与暂停开关都在这里生效。",
+    "policy.desc": "默认 Token Plan 权益额度优先、用尽即停；超额按量、各权益月度预算与暂停开关都在这里生效。",
     "policy.harnessPolicy": "Harness 计费策略",
     "policy.freeOnly": "free-only（仅用免费额度）",
     "policy.allowOverage": "allow-overage（允许超额按量）",
@@ -421,8 +413,6 @@ window.__ModuleLoader__.load({
     "diagnostics.copied": "已复制到剪贴板",
     "diagnostics.copyFailed": "复制失败，请手动选中下方文本复制",
     "diagnostics.devTitle": "开发/验证标记",
-    "diagnostics.testedLive": "已做真实 Key 联调验证",
-    "diagnostics.notTestedLive": "尚未做真实 Key 联调验证（结果可能与本机实际套餐存在差异）",
     "diagnostics.noKey": "当前环境未配置 Token Plan Key",
     "diagnostics.ok": "通过",
     "diagnostics.fail": "异常",
@@ -482,7 +472,6 @@ window.__ModuleLoader__.load({
     "source.environment": "Environment",
     "source.alias": "Legacy alias",
     "source.none": "None",
-    "charge.service": "Service free quota",
     "charge.equity": "Token Plan benefit",
     "charge.paid": "Pay-as-you-go (12% off)",
     "charge.credits": "Model Credits",
@@ -490,7 +479,6 @@ window.__ModuleLoader__.load({
     "charge.paused": "Channel paused",
     "refresh.scope.plan": "plan quota",
     "refresh.scope.equities": "Harness benefits",
-    "refresh.scope.serviceQuotas": "service free quotas",
     "refresh.scope.models": "model catalog",
     "charge.unknown": "Unknown charge source",
     "tabs.overview": "Overview",
@@ -511,7 +499,6 @@ window.__ModuleLoader__.load({
     "badge.creditsUnknown": "Credits unknown",
     "badge.popoverTitle": "Qwen Token Plan summary",
     "badge.equityTitle": "Harness benefits",
-    "badge.quotaTitle": "Service free quotas",
     "badge.openFull": "Open the plugin details page for the full panel: credentials, models, budgets and diagnostics.",
     "badge.refresh": "Refresh quota",
     "badge.refreshing": "Refreshing…",
@@ -529,7 +516,6 @@ window.__ModuleLoader__.load({
     "panel.staleError": "Refresh failed; keeping the last known data",
     "panel.retry": "Retry",
     "panel.version": "Version {version}",
-    "panel.notLive": "Not yet verified live with a real key",
     "panel.noKey": "No Token Plan key configured yet; model and media features are unavailable",
     "panel.refresh": "Refresh now",
     "panel.refreshing": "Refreshing…",
@@ -552,21 +538,17 @@ window.__ModuleLoader__.load({
     "overview.periodAnchorSource": "Anchor source",
     "overview.totalCalls": "Total calls",
     "overview.byEquity": "By benefit",
-    "overview.byService": "By service",
-    "overview.harnessTitle": "Two-layer Harness benefit quotas",
-    "overview.harnessHint": "Layer 1 is each service's own free quota (account-level, may expire); layer 2 is the Token Plan benefit quota (monthly). Overage pay-as-you-go at 12% off is off by default and never uses Credits.",
-    "overview.equitiesLayer": "Layer 2 · Token Plan benefit quotas",
-    "overview.quotasLayer": "Layer 1 · Service free quotas",
+    "overview.harnessTitle": "Token Plan benefit quotas",
+    "overview.harnessHint": "Monthly Token Plan benefit quota (each Harness benefit is metered separately). Overage pay-as-you-go at 12% off is off by default and never uses Credits.",
+    "overview.equitiesLayer": "Token Plan benefit quotas",
     "overview.equity": "Benefit",
     "overview.used": "Used",
     "overview.remaining": "Remaining",
     "overview.total": "Total",
     "overview.unit": "Unit",
     "overview.source": "Source",
-    "overview.expiresAt": "Expires at",
     "overview.charge": "Charge source",
     "overview.emptyEquities": "No benefit quota data yet",
-    "overview.emptyQuotas": "No service free quota data yet",
     "overview.warningsTitle": "Warnings",
     "overview.conflictsTitle": "Conflicts",
     "overview.noWarnings": "No warnings or conflicts",
@@ -621,7 +603,7 @@ window.__ModuleLoader__.load({
     "creds.err.emptyAk": "Enter the Alibaba Cloud AccessKey ID",
     "creds.err.emptySk": "Enter the Alibaba Cloud AccessKey Secret",
     "creds.consoleTitle": "Read-only console authorization (optional)",
-    "creds.consoleDesc": "Queries real plan Credits and both Harness benefit quota layers. This is an unofficial interface; on failure the plugin falls back to local estimates without affecting core features.",
+    "creds.consoleDesc": "Queries real plan Credits and Harness benefit quotas. This is an unofficial interface; on failure the plugin falls back to local estimates without affecting core features.",
     "creds.consoleDefaultOff": "consoleAuth is off by default: enable it explicitly in the plugin config to sign in from here; otherwise it shows “Not enabled”.",
     "creds.consoleUnsupported": "Not enabled: this Host does not offer console authorization (consoleAuth is off or the environment does not support it).",
     "creds.consoleMode": "Authorization mode",
@@ -688,7 +670,7 @@ window.__ModuleLoader__.load({
     "models.visibilityFailed": "Failed to save model visibility",
     "models.empty": "No chat models available in the catalog",
     "policy.title": "Budget & policy",
-    "policy.desc": "Free quotas come first and stop when exhausted; overage pay-as-you-go and pause switches require explicit action here.",
+    "policy.desc": "Token Plan benefit quotas come first and stop when exhausted; overage pay-as-you-go, monthly budgets and pause switches require explicit action here.",
     "policy.harnessPolicy": "Harness billing policy",
     "policy.freeOnly": "free-only (free quotas only)",
     "policy.allowOverage": "allow-overage (allow paid overage)",
@@ -823,8 +805,6 @@ window.__ModuleLoader__.load({
     "diagnostics.copied": "Copied to clipboard",
     "diagnostics.copyFailed": "Copy failed; select the text below and copy manually",
     "diagnostics.devTitle": "Development / verification flags",
-    "diagnostics.testedLive": "Live-verified with a real key",
-    "diagnostics.notTestedLive": "Not yet live-verified with a real key (results may differ from your actual plan)",
     "diagnostics.noKey": "No Token Plan key configured in this environment",
     "diagnostics.ok": "Pass",
     "diagnostics.fail": "Issue",
@@ -921,19 +901,11 @@ window.__ModuleLoader__.load({
       return value;
     }
     function refreshScopeLabel(t, scope) {
-      var known = ["plan", "equities", "serviceQuotas", "models"];
+      var known = ["plan", "equities", "models"];
       return known.indexOf(scope) !== -1 ? t("refresh.scope." + scope) : String(scope);
     }
     function joinLocalized(items, lang) {
       return items.join(lang === "zh" ? "、" : ", ");
-    }
-    // The Host has shipped both `dev.testedLive` (older contract/tests) and
-    // `dev.liveVerified` (lib/app.js). Prefer the explicit boolean, tolerate both.
-    function liveTestedFlag(dev) {
-      var d = obj(dev);
-      if (typeof d.testedLive === "boolean") return d.testedLive;
-      if (typeof d.liveVerified === "boolean") return d.liveVerified;
-      return null;
     }
     function isHttpUrl(value) {
       return /^https?:\/\//i.test(str(value));
@@ -1423,8 +1395,8 @@ window.__ModuleLoader__.load({
         )
       );
     }
-    var CHARGE_TONES = { service: "success", equity: "brand", paid: "warn", credits: "", budget: "warn", paused: "warn", unknown: "" };
-    var CHARGE_KEYS = ["service", "equity", "paid", "credits", "budget", "paused", "unknown"];
+    var CHARGE_TONES = { equity: "brand", paid: "warn", credits: "", budget: "warn", paused: "warn", unknown: "" };
+    var CHARGE_KEYS = ["equity", "paid", "credits", "budget", "paused", "unknown"];
     function chargeLabel(t, value) { return t("charge." + (CHARGE_KEYS.indexOf(value) !== -1 ? value : "unknown")); }
     function chargeTone(value) { return CHARGE_TONES[CHARGE_KEYS.indexOf(value) !== -1 ? value : "unknown"] || ""; }
     var HARNESS_STATE_KEYS = ["ready", "connecting", "failed", "disabled", "waiting-credentials", "unknown"];
@@ -1485,9 +1457,8 @@ window.__ModuleLoader__.load({
       var rows = arr(props.rows);
       var lang = props.lang;
       var t = props.t;
-      var kind = props.kind === "quota" ? "quota" : "equity";
       if (!rows.length) {
-        return H("p", { className: "qtpa-desc" }, kind === "equity" ? t("overview.emptyEquities") : t("overview.emptyQuotas"));
+        return H("p", { className: "qtpa-desc" }, t("overview.emptyEquities"));
       }
       return H("div", { className: "qtpa-table-wrap" },
         H("table", { className: "qtpa-table" },
@@ -1499,7 +1470,6 @@ window.__ModuleLoader__.load({
               H("th", { scope: "col" }, t("overview.total")),
               H("th", { scope: "col" }, t("overview.charge")),
               H("th", { scope: "col" }, t("overview.source")),
-              kind === "quota" ? H("th", { scope: "col" }, t("overview.expiresAt")) : null,
               H("th", { scope: "col" }, t("overview.fetchedAt"))
             )
           ),
@@ -1512,18 +1482,17 @@ window.__ModuleLoader__.load({
             if (used === null && total !== null && remaining !== null) used = total - remaining;
             var unit = str(item.unit);
             var label = str(item.label) || key;
-            var charge = props.chargeSources ? props.chargeSources[key] : undefined;
+            var rawCharge = props.chargeSources ? props.chargeSources[key] : undefined;
+            // Legacy charge sources (e.g. "service" from the removed service-quota layer) are
+            // not in CHARGE_KEYS and render as "—" instead of a misleading "unknown" chip.
+            var charge = CHARGE_KEYS.indexOf(rawCharge) !== -1 ? rawCharge : "";
             return H("tr", { key: key },
-              H("td", null,
-                H("div", null, label),
-                kind === "quota" ? H("div", { className: "qtpa-help" }, key) : null
-              ),
+              H("td", null, label),
               H("td", null, fmtNum(used, lang)),
               H("td", null, fmtNum(remaining, lang)),
               H("td", null, fmtNum(total, lang) + (unit ? " " + unit : "")),
               H("td", null, charge ? H(Chip, { tone: chargeTone(charge) }, chargeLabel(t, charge)) : "—"),
               H("td", null, H(SourceChip, { source: str(item.source) || "unknown", t: t })),
-              kind === "quota" ? H("td", null, fmtTime(item.expiresAt, lang)) : null,
               H("td", null, fmtTime(item.fetchedAt, lang))
             );
           }))
@@ -1555,7 +1524,8 @@ window.__ModuleLoader__.load({
       var warnings = arr(diagnostics.warnings);
       var conflicts = arr(diagnostics.conflicts);
       var equities = arr(usage.equities);
-      var quotas = arr(usage.serviceQuotas);
+      // Legacy payloads may still carry usage.serviceQuotas / usage.byService / service charge
+      // sources; they are intentionally ignored (Token Plan benefit equities are the only layer).
       var chargeSources = obj(usage.chargeSources);
       var credits = tier.credits && typeof tier.credits === "object" ? tier.credits : null;
       var creditsUnit = credits && str(credits.unit) ? str(credits.unit) : "Credits";
@@ -1604,17 +1574,12 @@ window.__ModuleLoader__.load({
         ),
         H(Section, { title: t("overview.periodTitle") },
           H(Kv, { rows: periodRows }),
-          H(Breakdown, { label: t("overview.byEquity"), map: usage.byEquity, lang: lang }),
-          H(Breakdown, { label: t("overview.byService"), map: usage.byService, lang: lang })
+          H(Breakdown, { label: t("overview.byEquity"), map: usage.byEquity, lang: lang })
         ),
         H(Section, { title: t("overview.harnessTitle"), desc: t("overview.harnessHint") },
           H("div", { className: "qtpa-stack", style: { gap: 4 } },
             H("span", { className: "qtpa-card-title", style: { fontSize: 12 } }, t("overview.equitiesLayer")),
-            H(QuotaTable, { rows: equities, lang: lang, t: t, kind: "equity", chargeSources: chargeSources })
-          ),
-          H("div", { className: "qtpa-stack", style: { gap: 4 } },
-            H("span", { className: "qtpa-card-title", style: { fontSize: 12 } }, t("overview.quotasLayer")),
-            H(QuotaTable, { rows: quotas, lang: lang, t: t, kind: "quota", chargeSources: chargeSources })
+            H(QuotaTable, { rows: equities, lang: lang, t: t, chargeSources: chargeSources })
           )
         ),
         H(Section, { title: t("overview.credsTitle") },
@@ -2481,7 +2446,6 @@ window.__ModuleLoader__.load({
       var copy = function () {
         Promise.resolve(copyText(exportText)).then(function (ok) { setCopied(ok ? "ok" : "fail"); });
       };
-      var testedLive = liveTestedFlag(dev);
       return H(FRAGMENT, null,
         H(Section, { title: t("diagnostics.title"), desc: t("diagnostics.desc") },
           H(Section, { title: t("diagnostics.checks") },
@@ -2508,12 +2472,11 @@ window.__ModuleLoader__.load({
             H(AlertList, { items: conflicts, title: t("diagnostics.conflicts"), tone: "error" }),
             (!warnings.length && !conflicts.length) ? H("p", { className: "qtpa-desc" }, t("diagnostics.none")) : null
           ),
-          H(Section, { title: t("diagnostics.devTitle") },
+          dev.noKey === true ? H(Section, { title: t("diagnostics.devTitle") },
             H("div", { className: "qtpa-chips" },
-              H(Chip, { tone: testedLive === true ? "success" : "warn" }, testedLive === true ? t("diagnostics.testedLive") : t("diagnostics.notTestedLive")),
-              dev.noKey === true ? H(Chip, { tone: "warn" }, t("diagnostics.noKey")) : null
+              H(Chip, { tone: "warn" }, t("diagnostics.noKey"))
             )
-          ),
+          ) : null,
           H(Section, { title: t("diagnostics.exportTitle"), desc: t("diagnostics.redacted"),
             actions: H(FRAGMENT, null,
               H("button", { type: "button", className: "qtpa-btn qtpa-btn-primary", onClick: copy }, t("diagnostics.copy")),
@@ -2622,7 +2585,6 @@ window.__ModuleLoader__.load({
       var status = data || {};
       var plugin = obj(status.plugin);
       var dev = obj(status.dev);
-      var testedLive = liveTestedFlag(dev);
       var doRefresh = function () {
         if (refreshing || refreshingRef.current) return;
         refreshingRef.current = true;
@@ -2685,7 +2647,6 @@ window.__ModuleLoader__.load({
               str(plugin.version) ? H(Chip, null, t("panel.version", { version: str(plugin.version) })) : null,
               data ? H(Chip, { tone: snap.stale ? "warn" : "" }, t("panel.lastUpdated", { time: fmtTime(snap.updatedAt, lang) })) : null,
               snap.stale ? H(Chip, { tone: "warn" }, t("badge.stale")) : null,
-              testedLive === false ? H(Chip, { tone: "warn", title: t("diagnostics.notTestedLive") }, t("panel.notLive")) : null,
               dev.noKey === true ? H(Chip, { tone: "warn" }, t("common.noKey")) : null,
               config.reloading ? H(Chip, { tone: "warn" }, t("policy.savedReloading")) : null
             )
@@ -2807,7 +2768,7 @@ window.__ModuleLoader__.load({
       var wrapRef = React.useRef(null);
       var btnRef = React.useRef(null);
       // Manual quota refresh from the summary: GET /status only reads the host memory;
-      // POST /refresh re-queries the console gateway (usage/equities/service quotas) and
+      // POST /refresh re-queries the console gateway (usage/equities) and
       // returns the fresh status snapshot so the panel reflects it immediately.
       var refreshingState = React.useState(false);
       var refreshing = refreshingState[0]; var setRefreshing = refreshingState[1];
@@ -2887,7 +2848,7 @@ window.__ModuleLoader__.load({
       var usage = obj(data.usage);
       var credits = tier.credits && typeof tier.credits === "object" ? tier.credits : null;
       var equities = arr(usage.equities);
-      var quotas = arr(usage.serviceQuotas);
+      // Legacy usage.serviceQuotas is ignored: only Token Plan benefit equities are shown.
       var hasCredits = credits !== null && typeof credits.remaining === "number";
       var label;
       if (snap.error && !hasData) label = t("badge.error");
@@ -2968,18 +2929,6 @@ window.__ModuleLoader__.load({
                   })
                 : H("p", { className: "qtpa-desc" }, t("badge.noEquity")),
             ),
-            quotas.length ? H("div", { className: "qtpa-popover-section" },
-              H("div", { className: "qtpa-popover-row" },
-                H("strong", { className: "qtpa-popover-row-label" }, t("badge.quotaTitle") + " · " + quotas.length)
-              ),
-              quotas.map(function (item, index) {
-                var it = obj(item);
-                return H("div", { key: str(it.key) || String(index), className: "qtpa-popover-row" },
-                  H("span", { className: "qtpa-popover-row-label" }, str(it.label) || str(it.key) || "—"),
-                  H("span", { className: "qtpa-popover-row-value" }, quotaLine(it, lang))
-                );
-              }),
-            ) : null,
             H("div", { className: "qtpa-popover-section" },
               H("p", { className: "qtpa-help" }, t("badge.openFull"))
             )

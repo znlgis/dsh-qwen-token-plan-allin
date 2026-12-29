@@ -1,7 +1,7 @@
 # 千问 Token Plan 全能版（`@dsh-gis/dsh-qwen-token-plan-allin`）· 插件详情
 
 > 版本：`0.1.0` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
-> 本文面向使用者与管理员，说明能力、安装与凭据配置、计费边界、工具与命令、实时语音、验证状态和限制。方案与调研见 [`docs/PROPOSAL.md`](PROPOSAL.md) 与 [`docs/research/`](research/)。
+> 本文面向使用者与管理员，说明能力、安装与凭据配置、计费边界、工具与命令、实时语音、验证状态和限制。方案与调研（历史设计存档，当前行为以本文与 README 为准）见 [`docs/PROPOSAL.md`](PROPOSAL.md) 与 [`docs/research/`](research/)。
 
 ## 一、验证状态（请先读）
 
@@ -9,12 +9,13 @@
 
 - **已实测通过**：`/models`（25 个 id）；`qwen3.8-flash` Responses 与 `glm-5.3` Chat 流式对话；外部 function tool 调用与结果回传；Responses 服务端 `web_search`；`decision-model`；原生 TTS（`longanlingxin`/`longanhuan_v3.6`）与 ASR（真实语音 URL/base64）；`qwen_image_generate`（1 张 1024×1024）；`qwen_video_generate`（HappyHorse 480P/3s 提交→续查→下载→清单）；`qwen_media_list`/`qwen_image_list`；Harness 7 个 MCP 的 `tools/list` 与 TTS/图像 MCP 真实调用；隔离 profile + 真实 Key 下 `/status` 200、`catalogSource=live`、16 个对话模型、凭据脱敏。
 - **实测发现并已修正**：TTS 服务拒绝省略/空 `voice`（400 `InvalidParameter: Request voice is invalid!`），工具默认 voice 已改为 `longanlingxin`；探针 ASR 改为先用 TTS 生成真实语音再识别（静音 WAV 会 400）；`consoleAuth=false` 时 `/login` 返回 `not-available` 不再启动 OAuth。
-- **第二轮验收**：已安装 `websockets 17.4`、`sounddevice 0.5.6`，`realtime/qwen_realtime_voice.py --check` 返回 `ok:true`（输入/输出设备可用）；隔离 profile 设 `plan: personal-pro` 后 Harness 7 个 MCP 全部 `connected`/`mounted=true`（修复了 `mcpManager` 未注入导致的 `no-manager`），`EnhancedSearch/search_pro` 实调成功；本地估算 Pro 月额度修正为 200,000 Credits；`consoleAuth` 启用后 `/login` 能打开官方阿里云 OAuth 登录页，但用户没有阿里云账号、明确不需要 OAuth，已取消登录并改回 `consoleAuth: false`（`/login` 返回 `not-available`）。
-- **尚未实测**：控制台真实额度查询（无 OAuth 账号、未配置 AK/SK，当前显示本地估算）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；Harness 媒体自动路由（`channel:auto` 仍回退 Credits）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。
+- **第二轮验收**：已安装 `websockets 17.4`、`sounddevice 0.5.6`，`realtime/qwen_realtime_voice.py --check` 返回 `ok:true`（输入/输出设备可用）；隔离 profile 设 `plan: personal-pro` 后 Harness 7 个 MCP 全部 `connected`/`mounted=true`（修复了 `mcpManager` 未注入导致的 `no-manager`），`EnhancedSearch/search_pro` 实调成功；本地估算 Pro 月额度修正为 200,000 Credits；`consoleAuth` 启用后 `/login` 能打开官方阿里云 OAuth 登录页。
+- **控制台真实额度实测（同日后续，见 LIVE-PROBE-RESULTS §7–§9）**：OAuth 2.0 PKCE 与系统级只读 AK/SK 两条路径均成功拉取真实套餐 Credits（Pro 200,000）与 7 项 Token Plan 权益余额（`tier.source=gateway`、`auth.mode=oauth|aksk`）；随后用户退出 OAuth，桌面端改走 AK/SK，`consoleAuth` 当前配置见各 profile 实际设置（仓库默认仍为 `false`）。
+- **尚未实测**：Harness 权益额度在控制台的实际扣减行（已能读到真实余额，未逐笔核对调用后变化）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；Harness 媒体自动路由（`channel:auto` 仍回退 Credits）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。
 - 模型目录仍为官方文档快照 + 合理推断（部分标注 `_estimated`）；`/models` 刷新后只保留对话模型（16 个），媒体模型清单仍按配置；首次使用请以实际返回与控制台账目为准。
 - Harness 媒体自动路由（统一媒体工具经 Harness MCP 执行图像/TTS/ASR/视频）**本版未接通**：`channel: auto` 在宿主未注入可用 Harness 适配器时一律走 Credits；显式 `channel=harness` 会明确报不可用。原始 Harness MCP 工具可用时，请由模型直接选择调用。
 - 历史记录（作者本机 2026-12-29，DSH `0.4.0-rc.1`）：已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 当时已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`。该记录不代表当前机器状态；请在已加载本插件的 DSH 会话中确认实际效果。
-- 离线验证（2026-12-29 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 110/110 文件；`node scripts/test.mjs` 核心 130 项（15 文件）+ 媒体 347 项（23 文件）= 477 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（新增 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 136 files ok。本地可执行 `npm run ci` 一次跑完离线门禁。
+- 离线验证（2026-12-29 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 111/111 文件；`node scripts/test.mjs` 核心 134 项（15 文件）+ 媒体 351 项（23 文件）= 485 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 136 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
 
 ## 二、能做什么
 
@@ -29,7 +30,7 @@
 | ASR（非实时） | `qwen_asr_transcribe`：`qwen-audio-3.0-asr-flash`，本地工作区音频（base64，≤约 20 MiB）或 https URL，单次 ≤5 分钟；返回文本/句级信息/usage | 本地=Credits；URL 在 `auto` 下可路由 Harness（本版未接通则 Credits） |
 | 媒体清单 | `qwen_media_list`（统一图像/视频/音频）；保留 `qwen_image_list` 弃用别名 | 只读本地 |
 | Harness 权益 MCP | 7 个已知服务（联网搜索增强 `EnhancedSearch`、垂类搜索 `VerticalSearch`、网页解析 `WebFetch`、代码解释器 `CodeInterpreter`、图像生成 `TextGenerateImage`、TTS `TextGenerateSpeech`、ASR `SpeechGenerateText`），按 DSH `mcpManager` 动态挂载；默认 `on-demand` | 独立计量（`sk-ws-`，仅个人版 Standard/Pro；默认 free-only） |
-| 额度与预算 | 本地账本 + 可选控制台只读查询（默认关闭）；两层 Harness 权益/服务免费额度展示；预算预检与超限拦截；`free-only` 默认 | 只读/本地 |
+| 额度与预算 | 本地账本 + 可选控制台只读查询（默认关闭）；Token Plan 权益额度展示（不查询/不展示服务自带免费额度）；预算预检与超限拦截；`free-only` 默认 | 只读/本地 |
 | 实时语音 | `qwen-audio-3.0-realtime-plus` 本机 Python 助手（WebSocket），终端转写与播放；手动启动、不自动重连 | Credits |
 | 控制面板与命令 | 插件详情页完整面板 + 输入栏轻量徽标；10 个 `/qwen-*` 命令；内置 Skill `qwen-token-plan-media` | 无（命令仅提示/只读，`/qwen-voice` 启动语音除外） |
 
@@ -73,12 +74,12 @@
 | `harness` | `auto` | Responses 内置工具声明模式：`auto` / `none` / 指定列表 |
 | `mcpEquity` | `auto` | Harness 权益 MCP 开关；`off` 关闭。**只有** `plan` 显式为 `personal-standard`/`personal-pro`，或显式开启 `allowOverage` 时才可能挂载 |
 | `mcpToolLoading` | `on-demand` | MCP 工具按需加载（省 schema Token）或 `eager` |
-| `harnessPolicy` | `free-only` | `free-only` = 免费额度耗尽即停；`allow-overage` = 允许 88 折按量超额（需配预算并知悉现金账单风险） |
+| `harnessPolicy` | `free-only` | `free-only` = Token Plan 权益额度耗尽即停；`allow-overage` = 允许 88 折按量超额（需配预算并知悉现金账单风险） |
 | `allowOverage` | `false` | 显式开启超额按量（与 `harnessPolicy` 联动的保护开关） |
 | `consoleAuth` | `false` | 开启后可用控制台 OAuth 2.0 PKCE 或只读 AK/SK 查询真实额度（非公开接口，失败自动降级） |
 | `configEditor`（面板保存） | — | 面板保存可编辑字段后会提示“可能重载插件行”；部分字段保存后需稍等刷新 |
 
-`plan`、`harnessPolicy`、`allowOverage`、`mcpEquity`、`registerProvider`、`budgets`、`pauseCredits`、`pauseHarness`、`mcpToolLoading`、`consoleAuth`、`serviceQuotas`、`catalogRefreshMinutes`、`mediaTools`、`decisionTool`、`recordPrompts`、`legacyAliases`、`proxy`、`endpoint`、`billingDay`、默认媒体模型、`mcpHost` 等可在面板/配置中调整（完整字段与白名单见 `lib/config.js` 的 `resolveConfig` 与 `EDITABLE_CONFIG_KEYS`）。
+`plan`、`harnessPolicy`、`allowOverage`、`mcpEquity`、`registerProvider`、`budgets`、`pauseCredits`、`pauseHarness`、`mcpToolLoading`、`consoleAuth`、`catalogRefreshMinutes`、`mediaTools`、`decisionTool`、`recordPrompts`、`legacyAliases`、`proxy`、`endpoint`、`billingDay`、默认媒体模型、`mcpHost` 等可在面板/配置中调整（完整字段与白名单见 `lib/config.js` 的 `resolveConfig` 与 `EDITABLE_CONFIG_KEYS`）。
 
 ## 四、凭据配置（Key 不要贴聊天、不要写进配置文件）
 
@@ -124,23 +125,23 @@
 |---|---|---|
 | Key | `sk-sp-` 订阅 Key | `sk-ws-`（早期 `sk-`）按量 Key |
 | 覆盖 | 模型/视觉、Responses 内置工具、决策模型、图像/视频/TTS/ASR、实时语音 | 7 个自研工具的 MCP（搜索、垂类、网页、代码、图像、TTS、ASR）；另有 4 个平台服务（RAG、Memory、Managed Agent、云沙箱）无免费额度、默认不接入 |
-| 额度 | 套餐 Credits + 加油包；用尽被上游阻断，**不会自动转按量** | 先服务自带免费额度（账号级、可能到期）→ 再 Token Plan 权益免费额度（个人版 Standard/Pro 按月）→ 超出后 **88 折按量**（现金账单，不占 Credits） |
+| 额度 | 套餐 Credits + 加油包；用尽被上游阻断，**不会自动转按量** | 先 Token Plan 权益免费额度（个人版 Standard/Pro 按月；服务自带免费额度由阿里云侧先抵扣，本插件不查询/不展示）→ 超出后 **88 折按量**（现金账单，不占 Credits） |
 | 资格 | 个人版/团队版均有 | **仅个人版 Standard/Pro**；Lite/Essential 无；团队版无 |
 
-### 默认策略：免费额度优先、用尽即停、超额必须显式开启
+### 默认策略：权益额度优先、用尽即停、超额必须显式开启
 
-- 默认 `harnessPolicy: free-only`：Harness 免费额度（两层）耗尽时，停用对应 MCP 通道并提示，**不会自动进入 88 折按量**；若 Credits 仍可用，可回落 Credits 通道（由工具/路由决定）。
+- 默认 `harnessPolicy: free-only`：Token Plan 权益额度耗尽时，停用对应 MCP 通道并提示，**不会自动进入 88 折按量**；若 Credits 仍可用，可回落 Credits 通道（由工具/路由决定）。本插件不管理服务自带免费额度（第一层），也不向 `freetier/ListBailianFreetier` 或 `BssOpenAPI-V3/DescribeFqInstance` 发请求。
 - `plan: auto`（未确认套餐）与团队版：**不启用 Harness 权益 MCP**（避免未知套餐误用按量）；面板会提示先选择 `personal-standard` 或 `personal-pro`。
-- 只有你显式切换 `harnessPolicy: allow-overage`（或 `allowOverage: true`）并配置预算，才允许按量超额；此时可能产生真实现金账单，面板会有醒目警告。`allow-overage` 下免费额度耗尽**不再摘除/拦截**（超出按 88 折计费），但**各权益月度预算仍然生效**：预算触顶时同样停止声明内置工具、摘除对应 MCP 并拦截调用——要让超额真正可继续，需把对应预算调到本周期已用量之上（或设足够大的上限）。
+- 只有你显式切换 `harnessPolicy: allow-overage`（或 `allowOverage: true`）并配置预算，才允许按量超额；此时可能产生真实现金账单，面板会有醒目警告。`allow-overage` 下权益额度耗尽**不再摘除/拦截**（超出按 88 折计费），但**各权益月度预算仍然生效**：预算触顶时同样停止声明内置工具、摘除对应 MCP 并拦截调用——要让超额真正可继续，需把对应预算调到本周期已用量之上（或设足够大的上限）。
 - 4 个平台服务（RAG/Memory/Managed Agent/云沙箱）与 `VideoGenerate`（无免费额度）**默认不挂载**；自定义 MCP 需在配置 `extraMcpServers` 显式标记会产生按量费用（面板只读展示）。
 - `pauseCredits` / `pauseHarness` 可一键暂停对应通道：`pauseCredits` 在**本地**拦截模型请求（适配器 `stream` 直接报错，不发 HTTP）、`qwen_decide`、`qwen_image_generate` / `qwen_video_generate` / `qwen_tts_synthesize` / `qwen_asr_transcribe`（`QWEN_CREDITS_PAUSED`）、实时语音启动（面板与 `/qwen-voice` 均提示），全部不发请求、不扣费；`pauseHarness` 使 7 个权益 MCP 完全不挂载（`mcp.reason=paused`，`servers=[]`），同时该 provider 的模型请求不再声明任何服务端内置工具（本地 function 工具不受影响）。
-- `budgets` 可按权益设置月度上限（单位：图像=张、TTS=字符、ASR=秒、搜索/网页/代码=次；**默认随所选套餐取官方免费额度**：Pro 为 500/500/5000/500/10000/18000/50，Standard 为 100/100/1000/100/10000/18000/20）。本周期用量按「两层免费额度 + 超额按量」合计计入（`byBudget`，跨实例合并、随订阅周期清零），`used + 本次单位数 > limit` 即判不足：对应内置工具不再声明、权益 MCP 被摘除、调用前 `tools.guard` / 媒体工具预检直接拦截并说明预算上限与已用量；面板「预算与策略」显示每项「本周期已用 x / limit 单位」与「已用尽」状态，概览计费来源标为「月度预算已用尽」。`harnessBudget:false` 或 `{disabled:true}` 会关闭整个预算机制（含免费额度拦截与月度预算）。
+- `budgets` 可按权益设置月度上限（单位：图像=张、TTS=字符、ASR=秒、搜索/网页/代码=次；**默认随所选套餐取权益额度**：Pro 为 500/500/5000/500/10000/18000/50，Standard 为 100/100/1000/100/10000/18000/20）。本周期用量按「权益额度 + 超额按量」合计计入（`byBudget`，跨实例合并、随订阅周期清零），`used + 本次单位数 > limit` 即判不足：对应内置工具不再声明、权益 MCP 被摘除、调用前 `tools.guard` / 媒体工具预检直接拦截并说明预算上限与已用量；面板「预算与策略」显示每项「本周期已用 x / limit 单位」与「已用尽」状态，概览计费来源标为「月度预算已用尽」。`harnessBudget:false` 或 `{disabled:true}` 会关闭整个预算机制（含权益额度拦截与月度预算）。
 - 计费来源（`usage.chargeSources`）新增 `budget`（月度预算已用尽，调用会被拦截）与 `paused`（对应通道被 `pauseHarness` / `pauseCredits` 暂停）；面板概览与摘要可据此直接看到某权益当前状态。
 
 ### 额度数据来源与诚实标注
 
 - **本地账本**（始终可用）：`HarnessBudget` 记录本周期调用次数与各权益单位数（张/字符/秒/次），不伪造“精确 Credits 余额”。
-- **控制台真实数据**（可选增强，`consoleAuth: false` 默认关闭）：通过阿里云 OAuth 2.0 PKCE 或只读 AK/SK 调控制台 CLI 网关（非公开接口，可能变更/失效），拉取套餐 Credits、两层权益与服务免费额度；失败只降级，不影响核心功能；面板/命令会标注来源（`gateway`=控制台真实、`estimated`=本地估算、`fallback`=内置/配置兜底）与时间。
+- **控制台真实数据**（可选增强，`consoleAuth: false` 默认关闭）：通过阿里云 OAuth 2.0 PKCE 或只读 AK/SK 调控制台 CLI 网关（非公开接口，可能变更/失效），拉取套餐 Credits 与 Token Plan 权益额度（不查询服务免费额度）；失败只降级，不影响核心功能；面板/命令会标注来源（`gateway`=控制台真实、`estimated`=本地估算、`fallback`=内置/配置兜底）与时间。
 - **Credits 口径与精度（2026-12-29 修正）**：网关 `usage` 同时返回 `per1MonthPercentage`（0–1 的比例，如 `0.01055481227` = 1.0555%）与精确字段 `per1MonthUsedCredits`（可到 6 位小数，如 `2110.962454`）/ `per1MonthTotalCredits`（当前周期有效总额度）。插件直接采用精确字段：概览、输入栏徽标、摘要弹层、`/qwen-status` 与 `qwen_plan_status` 的 Credits 一律保留**两位小数**（与千问后台一致，如已用 `2,110.96`、剩余 `197,889.04`），百分比按 `已用 ÷ 总额` 计算并保留 4 位小数（不参与显示，供状态/兼容用途）；`remaining = round2(已用) 与 total 相减`，保证显示上 `已用 + 剩余 = 总额`。账本内部保存 6 位小数的 `totalCredits/usedCredits` 与 `promoUsedCredits/promoTotalCredits`（加油包/赠送额度仅在非 0 时单独带出为 `tier.credits.promoTotal/promoUsed`，不混入套餐 `total`）；旧账本无精确字段时回退到百分比估算，下一次刷新即被精确值覆盖。此前版本把百分比四舍五入到 0.1% 再反推整数 Credits（20 万额度下每约 2,000 Credits 才变化 1 格），因此既与后台两位小数不一致，也让刷新后的小幅用量变化“看起来没变”。
 - 计费真源是千问/百炼控制台；本插件的数字、本地清单与 `usage` 仅作核对与防超额提示。
 - Credits 无逐模型单价，本地不做精确余额硬上限；可设“本周期最多调用 N 次”的软/硬计数；Credits 用尽由上游 `429 insufficient_quota` 阻断，插件对该错误**停止并提示**，不重试、不转按量。
@@ -174,7 +175,7 @@
 | `/qwen-status` | 查看凭据是否配置、Provider/模型数、套餐与 Credits 来源、Harness 策略与 MCP 状态摘要 | 否（只读） |
 | `/qwen-doctor` | 只读诊断：Provider、Token Plan 凭据、模型目录、Harness 按量 Key、MCP 状态、警告与冲突提示 | 否（只读） |
 | `/qwen-models` | 列出当前套餐可见的模型（id + 描述） | 否（只读目录） |
-| `/qwen-usage` | 查看周期起点、本周期调用记录、两层权益剩余与服务免费额度摘要 | 否（只读本地账本/快照） |
+| `/qwen-usage` | 查看周期起点、本周期调用记录与 Token Plan 权益剩余摘要 | 否（只读本地账本/快照） |
 | `/qwen-voice [start\|stop\|status]` | 启动 / 停止 / 查看本机实时语音助手；缺省 `start` | 启动后语音会话消耗 Credits；`status` 不消耗 |
 | `/qwen-image` | 返回 `qwen_image_generate` 的用法提示（知识型，不直接调用） | 否 |
 | `/qwen-video` | 返回 `qwen_video_generate` 的用法提示 | 否 |
@@ -212,13 +213,13 @@ pip install "websockets>=15" sounddevice certifi
 - 协议：官方 `wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime?model=qwen-audio-3.0-realtime-plus`；`session.update` 指定 `modalities: [audio, text]`、`voice`、`instructions`、PCM 格式与 `server_vad`（阈值 0.5、静音 600 ms）；16 kHz 输入 / 24 kHz 输出单声道 int16；事件含 `input_audio_buffer.append`、`response.audio.delta`、`response.audio_transcript.*`、用户语音转写完成事件等。
 - 输出：`[你说] …` 与 `[AI] …` 转写、错误提示打印在启动它的终端/子进程 stdout；当前面板只展示运行状态、PID、启动时间与最近错误，不内嵌转写文本。Host 在 `/status` 的 `realtime.output` 中暂存最近约 20 段（≤4000 字符、已脱敏）子进程输出，供诊断（及后续界面）使用。用户开始说话时清空本地待播放缓冲，减少模型语音盖住用户。
 - 退出：`Ctrl+C` 或面板“停止”（Host 向子进程发送终止信号）后干净退出（脚本退出码 0）；**不自动重连**（避免重复消耗 Credits）、不后台常驻、不自动启动。
-- 只走 Credits（`sk-sp-`）；不占 Harness 权益。**未用真实 Key 做 live 语音会话验证**（本机缺 `websockets`/`sounddevice`，未安装、未打开麦克风）；当前只做纯语音对话，不支持工具调用。
+- 只走 Credits（`sk-sp-`）；不占 Harness 权益。依赖（`websockets`/`sounddevice`/`certifi`）与音频设备自检已通过，但**未用真实 Key 做 live 语音会话验证**；当前只做纯语音对话，不支持工具调用。地址仅允许官方 `wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime` 或显式回环 IP（`127.0.0.1`/`[::1]`），其它 `wss://` 主机一律拒绝，避免 Key 被 `--url`/`QWEN_REALTIME_WS_URL` 发往第三方。
 - 转写文本会打印到启动实时语音的终端/子进程输出，并暂存在 Host 的 `realtime.output`；请按隐私要求使用，敏感对话不要在不信任的环境中启动。
 
 ## 十一、控制面板与界面
 
 - **插件详情页完整面板**（`plugins.bundle.config`，key=包名）：8 个页签——概览、凭据、模型目录、预算与策略、Harness 权益、媒体、实时语音、诊断导出。
-  - 概览：套餐/额度来源与时间、Credits 概览、两层 Harness 权益、服务免费额度、凭据状态、警告与冲突。
+  - 概览：套餐/额度来源与时间、Credits 概览、Token Plan 权益额度、凭据状态、警告与冲突。
   - 凭据：Token Plan Key、PAYG Key、控制台 OAuth/AK-SK 的保存/移除/登录/退出（只显示掩码，不显示明文）。
   - 模型目录：Provider 状态、模型数（可见/总数）/来源/同步时间、刷新按钮、默认模型；下方「模型选择列表」逐模型开关（全部启用/全部关闭），用于把不需要的模型从 DSH 模型选择列表中隐藏。
   - 预算与策略：`plan`、`harnessPolicy`/`allowOverage`、各权益预算、`pauseCredits`/`pauseHarness`、`recordPrompts`、`consoleAuth` 等；保存后可能重载插件行并轮询状态。
@@ -228,7 +229,7 @@ pip install "websockets>=15" sounddevice certifi
 - **输入栏轻量徽标**（`conversation.input.right`，不可用时回落 `conversation.input.left`/`dock`）：显示凭据/额度状态摘要，点击打开摘要弹层或跳转面板；不阻塞对话。
 - 界面使用 DSH 主题 token（`--dsw-alias-*`）与自绘控件，中英文文案；对话式摘要仅展示状态，不含密钥。
 - 面板只调用本插件同源前缀路由 `/qwen-token-plan-allin/*`（`GET /status`、`POST /refresh`、`/credentials`、`/login`、`/login/cancel`、`/logout`、`/config`、`/voice/start`、`/voice/stop`、`/voice/status`），全部经宿主鉴权；浏览器拿不到明文 Key。
-- 客户端兼容与安全（2026-12-29 加固）：`COPY` 与 `locale/zh.json`、`locale/en.json` 逐键/逐值一致（由 `i18n_parity` 套件守护）；诊断导出与只读自定义 MCP 列表会屏蔽敏感字段名（`value`/`secret`/`token`/`accessToken`/`clientSecret`/`cookie`/`privateKey` 等）以及 URL 查询参数中的密钥（`key`/`api_key`/`token`/`access_token`/`accessKeySecret` 等）；`mcp.reason` 覆盖真实 Host 值（`missing-key`/`mounted`/`none-mounted`/`plan-ineligible`/`team-unsupported`/`init-failed` 等）并兼容旧 `ok`/`no-key`；`dev.liveVerified` 与旧 `dev.testedLive` 均识别；`credentials.console.enabled`/`policy.consoleEnabled` 为 `false` 时直接禁用 OAuth 登录并显示“未启用”，登录链接仅接受 `http(s)` 协议；同一 tick 的停止/重启会重新拉取状态，重复点击只发一次请求。
+- 客户端兼容与安全（2026-12-29 加固）：`COPY` 与 `locale/zh.json`、`locale/en.json` 逐键/逐值一致（由 `i18n_parity` 套件守护）；诊断导出与只读自定义 MCP 列表会屏蔽敏感字段名（`value`/`secret`/`token`/`accessToken`/`clientSecret`/`cookie`/`privateKey` 等）以及 URL 查询参数中的密钥（`key`/`api_key`/`token`/`access_token`/`accessKeySecret` 等）；`mcp.reason` 覆盖真实 Host 值（`missing-key`/`mounted`/`none-mounted`/`plan-ineligible`/`team-unsupported`/`init-failed` 等）并兼容旧 `ok`/`no-key`；旧载荷中的 `dev.liveVerified`/`dev.testedLive`、`usage.serviceQuotas` 与 `service` 计费来源会被静默忽略（旧版“尚未使用真实 Key 完成联调验证 / 尚未做真实 Key 联调验证”两处提示已移除，因为 Host 曾把 `liveVerified` 硬编码为 `false`，提示恒真且无法反映真实联调状态）；`credentials.console.enabled`/`policy.consoleEnabled` 为 `false` 时直接禁用 OAuth 登录并显示“未启用”，登录链接仅接受 `http(s)` 协议；同一 tick 的停止/重启会重新拉取状态，重复点击只发一次请求。
 
 ## 十二、隐私、安全与合规
 
@@ -244,8 +245,8 @@ pip install "websockets>=15" sounddevice certifi
 
 **未验证 / 未跑通**：
 
-1. 控制台真实额度查询：用户无阿里云账号、明确不需要 OAuth，OAuth 登录已取消并保持 `consoleAuth: false`；未配置 AK/SK，因此控制台网关未启用、未实测（当前为本地估算）。
-2. Harness 权益 MCP 的**两层额度扣减**（实际余额/扣减层）未在控制台核对；但 DSH 运行时挂载已验收（Pro：7/7 connected/mounted），服务与工具调用已实测；Harness MCP 返回为 JSON 字符串（含预签名 URL），权益媒体自动路由未接通。
+1. 控制台真实额度查询：已分别用 OAuth 与系统级只读 AK/SK 实测成功（套餐 Credits 与 7 项权益为 gateway 真实值）；仍未在控制台逐笔核对 Harness 权益扣减行，且 OAuth 会话跨天续期未验证。
+2. Harness 权益 MCP 的**权益额度扣减**（实际余额）未在控制台核对；但 DSH 运行时挂载已验收（Pro：7/7 connected/mounted），服务与工具调用已实测；Harness MCP 返回为 JSON 字符串（含预签名 URL），权益媒体自动路由未接通。
 3. 实时语音真实会话：依赖与音频设备自检已通过，但尚未进行实际麦克风/扬声器会话。
 4. 真实 DSH 会话中的插件激活、面板/徽标真实浏览器渲染与 `/qwen-*` 命令展示（历史 live 记录只覆盖隔离 profile 的 API 与页面引用；自动化测试为 DOM-free 近似）；仍属未由自动化覆盖的验收项。
 5. 模型参数细节：`prompt_cache_key`、思考档位逐档枚举、图片输入（视觉）端到端、Kimi/MiniMax/GLM-5.x 新模型（保守配置）、团队版模型；HappyWan 专有参数/45 秒/编辑延长、视频 1080P 等。
@@ -278,7 +279,7 @@ pip install "websockets>=15" sounddevice certifi
 ## 十五、来源、许可与附录
 
 - 本包：MIT（[`LICENSE`](../LICENSE)）。上游复用与版权声明见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)：`Fushena/dsh-qwen-token-plan-full@0.7.18`（`lib/` 多数模块来源）、`znlgis/dsh-qwen-image-generate@1.8.0`（`src/` 基线）、`sh-lsy/dsh-qwen-media@1.2.2`（`skill/` 知识）；`AppsGanin/dsh-qwen-subscription` 与 `PaysNatal/dsh-qwen-mcp` 仅设计参考、未复制代码。
-- 方案与调研：[`docs/PROPOSAL.md`](PROPOSAL.md)、[`docs/research/docs.md`](research/docs.md)、[`docs/research/projects.md`](research/projects.md)、[`docs/research/dsh-ext.md`](research/dsh-ext.md)。
+- 方案与调研（历史设计存档）：[`docs/PROPOSAL.md`](PROPOSAL.md)、[`docs/research/docs.md`](research/docs.md)、[`docs/research/projects.md`](research/projects.md)、[`docs/research/dsh-ext.md`](research/dsh-ext.md)。
 - 实时语音细节：[`realtime/README.md`](../realtime/README.md)。
 - 官方文档：
   - Token Plan 概览 / 用量与额度 / 权限与使用规范 / 常见问题：https://platform.qianwenai.com/docs/token-plan/overview 、https://platform.qianwenai.com/docs/token-plan/token-plan-usage-quota 、https://platform.qianwenai.com/docs/token-plan/token-plan-permissions-and-usage 、https://platform.qianwenai.com/docs/token-plan/token-plan-faq
@@ -288,4 +289,4 @@ pip install "websockets>=15" sounddevice certifi
 
 ---
 
-**一句话**：本插件把 Token Plan 的模型、内置工具、媒体、决策、Harness 权益与额度治理收进一个 DSH bundle；默认只花 Credits、Harness 免费额度用尽即停、绝不擅自进入 88 折按量。**已完成首轮真实 Key live 探针（模型/媒体/决策/Harness MCP 通过），但控制台额度查询与实时语音真机等仍未验收**（见 [`docs/LIVE-PROBE-RESULTS.md`](LIVE-PROBE-RESULTS.md)），首次使用请从小额度、短任务开始，并以官方控制台账目为准。
+**一句话**：本插件把 Token Plan 的模型、内置工具、媒体、决策、Harness 权益与额度治理收进一个 DSH bundle；默认只花 Credits、Token Plan 权益额度用尽即停、绝不擅自进入 88 折按量。**已完成真实 Key live 探针（模型/媒体/决策/Harness MCP 通过）与控制台账单实测（OAuth + AK/SK），实时语音真机与权益扣减逐笔核对仍未验收**（见 [`docs/LIVE-PROBE-RESULTS.md`](LIVE-PROBE-RESULTS.md)），首次使用请从小额度、短任务开始，并以官方控制台账目为准。

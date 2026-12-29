@@ -169,9 +169,11 @@ test('POST /refresh re-queries the gateway and exact two-decimal Credits update 
   process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET = 'test-secret-value'
   let currentUsed = 1940.326982
   const seenUsage = []
+  const seenUrls = []
   // One fetch stub covers CLI token exchange, the console gateway and the /models catalog.
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
+    seenUrls.push(u)
     const ok = (payload) => ({ ok: true, status: 200, async text() { return JSON.stringify(payload) } })
     if (u.includes('generateAccessToken')) return ok({ cliAccessToken: 'cli-test-token' })
     if (u.includes('/cli/api.json')) {
@@ -187,7 +189,7 @@ test('POST /refresh re-queries the gateway and exact two-decimal Credits update 
   }
   try {
     const { ctx, state } = makeCtx()
-    apply(ctx, { plan: 'personal-pro', consoleAuth: true, serviceQuotas: false, registerProvider: false, proxy: 'none' })
+    apply(ctx, { plan: 'personal-pro', consoleAuth: true, registerProvider: false, proxy: 'none' })
     // First explicit refresh: the console gateway returns 1,940.326982 used.
     let r = await call(state.routes[0].handler, 'POST', '/refresh', { scope: 'usage' })
     assert.equal(r.status, 200)
@@ -201,7 +203,10 @@ test('POST /refresh re-queries the gateway and exact two-decimal Credits update 
     // A tiny increase in usage (169.6 more Credits) must be visible after the next refresh;
     // the old 0.1%-percentage rounding kept showing 2,000 / 198,000 for anything under ~2,000.
     currentUsed = 2110.962454
-    await sleep(15)
+    // Wait until the wall clock has actually advanced past the first snapshot timestamp
+    // (a fixed 15ms sleep can round to the same millisecond on Windows CI).
+    const firstMs = Date.parse(firstFetchedAt)
+    for (let i = 0; i < 100 && Date.now() <= firstMs + 2; i += 1) await sleep(2)
     r = await call(state.routes[0].handler, 'POST', '/refresh', { scope: 'usage' })
     assert.equal(r.status, 200)
     assert.deepEqual(r.json.tier.credits, {
@@ -209,6 +214,14 @@ test('POST /refresh re-queries the gateway and exact two-decimal Credits update 
     })
     assert.notEqual(r.json.tier.fetchedAt, firstFetchedAt, 'tier snapshot was replaced by the newer fetch')
     assert.ok(seenUsage.length >= 2 && seenUsage.includes(1940.326982) && seenUsage.includes(2110.962454), 'both refresh calls hit the usage API: ' + JSON.stringify(seenUsage))
+    // Service free quota (first layer) is no longer part of this plugin: refresh must not call it.
+    assert.equal(seenUrls.some((u) => /freetier|ListBailianFreetier|DescribeFqInstance/i.test(u)), false, 'refresh must not query service free quotas: ' + JSON.stringify(seenUrls.filter((u) => /freetier|DescribeFqInstance/i.test(u))))
+    assert.equal(r.json.usage.serviceQuotas, undefined, 'status exposes no serviceQuotas')
+    assert.equal(r.json.usage.fresh.serviceQuotas, undefined)
+    assert.equal(r.json.usage.errors.serviceQuotas, undefined)
+    assert.equal(r.json.config.serviceQuotas, undefined)
+    assert.equal(r.json.dev.liveVerified, undefined, 'no hard-coded live-verification marker')
+    assert.equal(typeof r.json.dev.noKey, 'boolean')
     // The ledger stores the full-precision values (more than the two displayed decimals).
     const disk = JSON.parse(readFileSync(path.join(home, 'qwen-token-plan-allin', 'budget.json'), 'utf8'))
     assert.equal(disk.tier.usedCredits, 2110.962454)
@@ -221,6 +234,52 @@ test('POST /refresh re-queries the gateway and exact two-decimal Credits update 
       assert.equal(snapshot.tier.credits.used, 2110.96)
       assert.equal(snapshot.tier.credits.remaining, 197889.04)
     }
+    for (const d of state.disposers) { try { d(); } catch {} }
+  } finally {
+    process.env.DSH_HOME = savedHome
+    globalThis.fetch = savedFetch
+    if (savedAk === undefined) delete process.env.ALIBABA_CLOUD_ACCESS_KEY_ID; else process.env.ALIBABA_CLOUD_ACCESS_KEY_ID = savedAk
+    if (savedSk === undefined) delete process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET; else process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET = savedSk
+  }
+})
+
+test('refresh never reports the removed service free quota as a failed item even when the gateway refuses it', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'qwen-no-service-quota-'))
+  const savedHome = process.env.DSH_HOME
+  const savedFetch = globalThis.fetch
+  const savedAk = process.env.ALIBABA_CLOUD_ACCESS_KEY_ID
+  const savedSk = process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET
+  process.env.DSH_HOME = home
+  process.env.ALIBABA_CLOUD_ACCESS_KEY_ID = 'LTAI-test-access-key-id'
+  process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET = 'test-secret-value'
+  const seen = []
+  globalThis.fetch = async (url) => {
+    const u = String(url)
+    seen.push(u)
+    const ok = (payload) => ({ ok: true, status: 200, async text() { return JSON.stringify(payload) } })
+    if (u.includes('generateAccessToken')) return ok({ cliAccessToken: 'cli-test-token' })
+    if (u.includes('/cli/api.json')) {
+      const api = new URL(u).searchParams.get('api') || ''
+      // The old first-layer endpoints refuse exactly like the reported "服务免费额度" failure.
+      if (/freetier|ListBailianFreetier|DescribeFqInstance/i.test(u)) return { ok: false, status: 400, async text() { return JSON.stringify({ data: { errorCode: 'Bad Request' } }) } }
+      if (api.endsWith('/usage')) return gwResponse({ success: true, code: 'SUCCESS', msg: 'Success.', data: usageWith(2000) })
+      if (api.endsWith('/quota-config')) return gwResponse({ success: true, code: 'SUCCESS', msg: 'Success.', data: QUOTA })
+      if (api.endsWith('/subscription')) return gwResponse({ success: true, code: 'SUCCESS', msg: 'Success.', data: SUB })
+      if (api.includes('queryTokenPlanEquityInfo')) return gwResponse({ success: true, code: 'SUCCESS', msg: 'Success.', data: { tokenPlanEquityInfos: [] } })
+      return { ok: false, status: 400, async text() { return JSON.stringify({ data: { errorCode: 'Bad Request' } }) } }
+    }
+    if (u.includes('/models')) return ok({ data: [{ id: 'qwen4-max', object: 'model', owned_by: 'qwen' }] })
+    return { ok: false, status: 404, async text() { return 'not found' } }
+  }
+  try {
+    const { ctx, state } = makeCtx()
+    apply(ctx, { plan: 'personal-pro', consoleAuth: true, registerProvider: false, proxy: 'none' })
+    const r = await call(state.routes[0].handler, 'POST', '/refresh', { scope: 'usage' })
+    assert.equal(r.status, 200)
+    assert.deepEqual(r.json.refreshFailed, [], 'no failed items after refresh: ' + JSON.stringify(r.json.refreshErrors))
+    assert.equal('serviceQuotas' in r.json.refreshErrors, false)
+    assert.equal(r.json.usage.serviceQuotas, undefined)
+    assert.equal(seen.some((u) => /freetier|ListBailianFreetier|DescribeFqInstance/i.test(u)), false, 'service free quota APIs are never requested')
     for (const d of state.disposers) { try { d(); } catch {} }
   } finally {
     process.env.DSH_HOME = savedHome

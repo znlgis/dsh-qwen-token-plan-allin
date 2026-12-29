@@ -23,10 +23,11 @@ async function testLoadingAndOverview() {
   assert.ok(ui.includes("控制台同步"), "source gateway chip");
   assert.ok(ui.includes("联网搜索增强"), "equity label");
   assert.ok(ui.includes("Token Plan 权益"), "charge source equity");
-  assert.ok(ui.includes("服务免费额度"), "charge source service");
+  assert.ok(!ui.includes("服务免费额度"), "service free quota layer must not render");
+  assert.ok(!ui.includes("按服务"), "legacy byService breakdown must not render");
   assert.ok(ui.includes("88 折按量"), "charge source paid");
   assert.ok(ui.includes("PAYG Key 未配置"), "warning text");
-  assert.ok(ui.includes("尚未使用真实 Key 完成联调验证"), "not live-tested chip");
+  assert.ok(!ui.includes("联调验证"), "live-verification chip must not render");
   assert.ok(ui.includes("版本 0.1.0"));
   assert.ok(ui.includes("sk-sp-…abcd"), "masked key shown");
   assert.ok(!ui.includes("sk-sp-abcdef"), "no plaintext key");
@@ -85,7 +86,7 @@ async function testAllTabsRender() {
   const h = await setup({ handler: () => ({ status: 200, body: baseStatus() }) });
   assertClean(h, "tabs initial");
   const tabs = [
-    ["概览", ["概览", "套餐与 Credits", "两层 Harness 权益额度"]],
+    ["概览", ["概览", "套餐与 Credits", "Token Plan 权益额度"]],
     ["凭据", ["Token Plan Key（sk-sp-）", "PAYG Key（sk-ws- / 旧 sk-）", "控制台只读授权（可选增强）", "阿里云 AK/SK（只读控制台查询，可选）", "当前状态", "前缀有效"]],
     ["模型目录", ["模型目录与 Provider", "刷新模型目录", "Provider ID"]],
     ["预算与策略", ["预算与策略", "Harness 计费策略", "各权益月度预算", "保存策略"]],

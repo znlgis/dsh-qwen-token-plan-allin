@@ -483,6 +483,16 @@ test('POST /credentials rejects malformed/empty keys server-side and never echoe
     r = await post({ id: 'aliyun-ak', action: 'set', value: '' })
     assert.equal(r.status, 400)
     assert.equal(r.body.error.code, 'EMPTY_KEY')
+    // Prototype-named ids must not resolve to inherited Object.prototype members
+    // (old code passed a function/object ref into credentials.set/unset).
+    for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'prototype']) {
+      r = await post({ id, action: 'set', value: 'sk-sp-valid-token-123456' })
+      assert.equal(r.status, 400, 'set id ' + id + ' must be rejected')
+      assert.equal(r.body.error.code, 'BAD_CREDENTIAL_ID', 'set id ' + id)
+      r = await post({ id, action: 'remove' })
+      assert.equal(r.status, 400, 'remove id ' + id + ' must be rejected')
+      assert.equal(r.body.error.code, 'BAD_CREDENTIAL_ID', 'remove id ' + id)
+    }
     r = await post({ id: 'aliyun-sk', action: 'set', value: 'secret\nline' })
     assert.equal(r.status, 400)
     assert.equal(writes.length, 0, 'rejected keys must never reach the credential store')

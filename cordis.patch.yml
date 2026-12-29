@@ -20,6 +20,5 @@
         mediaTools: true
         decisionTool: true
         catalogRefreshMinutes: 30
-        serviceQuotas: true
         consoleAuth: false
         recordPrompts: true

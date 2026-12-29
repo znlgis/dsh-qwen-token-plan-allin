@@ -17,7 +17,9 @@ jobs:
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The timeout counts queue time. macOS Intel runners have queued for 10+ minutes,
+    # so 15 minutes was cancelling otherwise healthy runs before any step started.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

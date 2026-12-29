@@ -11,6 +11,12 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve as resolvePath } from 'node:path'
 import { PENDING_TASKS_FILE } from './config.js'
 
+// Task ids come from model arguments or upstream responses. Keys such as `__proto__`
+// must never mutate a plain object's prototype (the write would be silently lost or
+// corrupt lookups), so only ordinary own keys are stored.
+const RESERVED_TASK_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const isSafeTaskId = (taskId) => typeof taskId === 'string' && taskId !== '' && !RESERVED_TASK_KEYS.has(taskId)
+
 /** Per-directory promise chains that serialize ledger read-modify-write. */
 export const ledgerLocks = new Map()
 
@@ -40,7 +46,12 @@ export async function readPendingTasks(directory) {
   const file = join(directory, PENDING_TASKS_FILE)
   try {
     const parsed = JSON.parse(await readFile(file, 'utf8'))
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const safe = {}
+    for (const [key, value] of Object.entries(parsed)) {
+      if (isSafeTaskId(key)) safe[key] = value
+    }
+    return safe
   } catch (error) {
     if (error?.code !== 'ENOENT') {
       // Best effort: the ledger is unreadable either way, and the copy exists
@@ -66,7 +77,8 @@ export async function writePendingTasks(directory, tasks) {
   // never leave a truncated ledger that the next update would overwrite with a
   // single task, losing every other task id.
   const temporary = file + '.' + process.pid + '-' + Date.now() + '.tmp'
-  await writeFile(temporary, JSON.stringify(tasks, null, 2) + '\n')
+  // The ledger can contain prompts and local paths; keep it private to this user.
+  await writeFile(temporary, JSON.stringify(tasks, null, 2) + '\n', { mode: 0o600 })
   try {
     await rename(temporary, file)
   } catch (error) {
@@ -99,15 +111,17 @@ async function updatePendingTasks(directory, change) {
 
 /** Record one submitted task so a later call can resume it after a crash. */
 export async function rememberPendingTask(directory, taskId, record) {
+  if (!isSafeTaskId(taskId)) return
   await updatePendingTasks(directory, (tasks) => {
-    tasks[taskId] = record
+    Object.defineProperty(tasks, taskId, { value: record, enumerable: true, writable: true, configurable: true })
   })
 }
 
 /** Drop one task from the ledger once its file is on disk. */
 export async function forgetPendingTask(directory, taskId) {
+  if (!isSafeTaskId(taskId)) return
   await updatePendingTasks(directory, (tasks) => {
-    if (tasks[taskId] === undefined) return false
+    if (!Object.hasOwn(tasks, taskId)) return false
     delete tasks[taskId]
   })
 }

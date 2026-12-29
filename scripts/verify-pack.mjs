@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findForbiddenPackPaths } from './pack-guard.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
@@ -40,7 +41,11 @@ try {
 }
 
 const entry = Array.isArray(report) ? report[0] : report
-const packed = new Set((entry?.files ?? []).map((file) => file.path))
+if (!Array.isArray(entry?.files) || entry.files.length === 0) {
+  console.error('pack: npm pack --dry-run returned no file list')
+  process.exit(1)
+}
+const packed = new Set(entry.files.map((file) => file.path))
 
 const required = [
   'package.json',
@@ -73,10 +78,7 @@ if (missing.length) {
   process.exit(1)
 }
 
-const forbidden = [...packed].filter((path) =>
-  /(^|\/)(node_modules|\.git|coverage|\.tmp)(\/|$)/.test(path) ||
-  /\.(tgz|log|pem|key)$/i.test(path) ||
-  /\.env(\.|$)/.test(path))
+const forbidden = findForbiddenPackPaths(packed)
 if (forbidden.length) {
   console.error('pack: forbidden files would be published:\n  ' + forbidden.join('\n  '))
   process.exit(1)

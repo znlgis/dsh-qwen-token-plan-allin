@@ -69,15 +69,15 @@ test('gate uses the unit count: a TTS request larger than the remaining budget i
   assert.equal(b.status().paused.budgetExceeded.some((r) => r.key === 'tts'), true)
 })
 
-test('record counts both free layers toward the monthly budget (service + equity)', () => {
+test('record counts Token Plan equity usage toward the monthly budget (no service free quota layer)', () => {
   const b = makeBudget('budgets-layers.json', { budgets: { search_pro: 10 } })
   b.setTier(proTier())
   b.setEquities(fullEquities())
-  b.setServiceQuotas([{ key: 'search_pro', available: 3, total: 5 }])
   b.record('search_pro', 4)
-  assert.equal(b.budgetState('search_pro').used, 4, 'all four units count against the budget regardless of layer')
-  assert.equal(b.serviceQuotaState('search_pro').remaining, 0, 'first layer spent by the first three units')
-  assert.equal(b.equityState('search_pro').remaining, 249, 'only the fourth unit is deducted from the equity layer')
+  assert.equal(b.budgetState('search_pro').used, 4, 'all four units count against the budget')
+  assert.equal(b.equityState('search_pro').remaining, 246, 'all units are deducted from the Token Plan equity layer')
+  assert.equal(typeof b.serviceQuotaState, 'undefined', 'service free quota layer is no longer tracked')
+  assert.equal('serviceQuotas' in b.status(), false, 'status exposes no service free quota rows')
 })
 
 test('free-only blocks when official free quota is spent; overage allows it but still enforces the monthly budget', () => {
@@ -111,7 +111,7 @@ test('harnessBudget:false disables budget and free-quota blocking, overage remai
   assert.equal(off.budgetState('tts').limit, 1)
 })
 
-test('monthly budget counters reset when the subscription period rolls over, while account-level service counters persist', () => {
+test('monthly budget counters reset when the subscription period rolls over', () => {
   const b = makeBudget('budgets-roll.json', { budgets: { search_pro: 5 } })
   b.setTier({ ...proTier(), usage: { per1MonthPercentage: 1, per1MonthResetTime: Date.now() + 500 } })
   b.setEquities(fullEquities())
@@ -125,42 +125,42 @@ test('monthly budget counters reset when the subscription period rolls over, whi
   assert.deepEqual(b.filterTools(['web_search']).tools, ['web_search'])
 })
 
-test('service free quota still passes even when the equity layer is empty (first layer counts for the budget but is not double-pruned)', () => {
+test('gate and chargeLayer rely only on the Token Plan equity layer', () => {
   const b = makeBudget('budgets-service.json', { budgets: {} })
   b.setTier(proTier())
   b.setEquities(fullEquities())
-  b.setServiceQuotas([{ key: 'search_pro', available: 2, total: 2 }])
-  // service layer has 2 remaining, equity 250: free capacity is the sum
   const v = b.gate('search_pro', 2)
   assert.equal(v.ok, true)
-  assert.equal(v.freeRemaining, 252)
-  // if both layers are empty, the gate refuses
+  assert.equal(v.freeRemaining, 250)
+  assert.equal(v.serviceRemaining, undefined)
+  assert.equal(b.chargeLayer('search_pro'), 'equity')
+  // once the equity layer is empty the gate refuses and chargeLayer reports paid
   b.setEquities([{ key: 'search_pro', available: 0, total: 500 }])
-  b.record('search_pro', 2) // spends the last two service units
-  assert.equal(b.serviceQuotaState('search_pro').remaining, 0)
   assert.equal(b.gate('search_pro', 1).ok, false)
+  assert.equal(b.gate('search_pro', 1).reason, 'equity')
+  assert.equal(b.chargeLayer('search_pro'), 'paid')
 })
 
-test('shouldMountService follows the gate: budget exhaustion unmounts even with free quota left; overage keeps it mounted past free quota', () => {
+test('shouldMountService follows the gate: budget exhaustion unmounts even with equity left; overage keeps it mounted past free quota', () => {
   const eq = Object.fromEntries(ALL.map((k) => [k, { key: k, remaining: 100 }]))
   const b = makeBudget('mount-budget.json', { budgets: { search_pro: 1 } })
   b.setTier(proTier())
   b.setEquities(fullEquities())
-  assert.equal(shouldMountService('EnhancedSearch', eq, {}, b), true)
+  assert.equal(shouldMountService('EnhancedSearch', eq, b), true)
   b.record('search_pro', 1)
-  assert.equal(shouldMountService('EnhancedSearch', eq, {}, b), false, 'budget cap unmounts the service')
-  assert.equal(shouldMountService('WebFetch', eq, {}, b), true, 'other services stay mounted')
+  assert.equal(shouldMountService('EnhancedSearch', eq, b), false, 'budget cap unmounts the service')
+  assert.equal(shouldMountService('WebFetch', eq, b), true, 'other services stay mounted')
   const over = makeBudget('mount-over.json', { budgets: { search_pro: 10 }, overage: true })
   over.setTier(proTier())
   const eqEmpty = { ...eq, search_pro: { key: 'search_pro', remaining: 0 } }
-  assert.equal(shouldMountService('EnhancedSearch', eqEmpty, {}, over), true, 'overage keeps the service mounted with zero free balance')
+  assert.equal(shouldMountService('EnhancedSearch', eqEmpty, over), true, 'overage keeps the service mounted with zero free balance')
   const free = makeBudget('mount-free.json', { budgets: {} })
   free.setTier(proTier())
   free.setEquities([{ key: 'search_pro', available: 0, total: 500 }])
-  assert.equal(shouldMountService('EnhancedSearch', eqEmpty, {}, free), false, 'free-only unmounts at zero free balance')
+  assert.equal(shouldMountService('EnhancedSearch', eqEmpty, free), false, 'free-only unmounts at zero free balance')
   // without a budget object the legacy heuristic remains intact
-  assert.equal(shouldMountService('EnhancedSearch', eqEmpty, {}), false)
-  assert.equal(shouldMountService('EnhancedSearch', eq, {}), true)
+  assert.equal(shouldMountService('EnhancedSearch', eqEmpty), false)
+  assert.equal(shouldMountService('EnhancedSearch', eq), true)
 })
 
 test('persisted budget state is validated, merged across instances, and never accepts garbage', () => {

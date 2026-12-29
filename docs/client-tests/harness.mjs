@@ -22,15 +22,12 @@ export function baseStatus(overrides = {}) {
     tier: { specCode: "standard", label: "Standard", source: "gateway", credits: { total: 80000, used: 12000, remaining: 68000, unit: "Credits" }, resetAt: "2027-01-15T00:00:00.000Z", fetchedAt: "2026-12-29T01:00:00.000Z", error: null },
     usage: {
       periodAnchor: "2026-12-15T00:00:00.000Z", periodAnchorSource: "gateway", totalCalls: 42,
-      byEquity: { search_pro: 3 }, byService: { image_generation: 2 },
+      byEquity: { search_pro: 3 },
       equities: [
         { key: "search_pro", label: "联网搜索增强", unit: "次", total: 100, remaining: 97, used: 3, source: "gateway", fetchedAt: "2026-12-29T01:00:00.000Z" },
         { key: "tts", label: "语音合成", unit: "字符", total: 10000, remaining: 10000, used: 0, source: "estimated", fetchedAt: "2026-12-29T01:00:00.000Z" },
       ],
-      serviceQuotas: [
-        { key: "image_generation", unit: "张", total: 20, remaining: 18, expiresAt: "2027-03-01T00:00:00.000Z", source: "gateway", fetchedAt: "2026-12-29T01:00:00.000Z" },
-      ],
-      chargeSources: { search_pro: "equity", image_generation: "service", tts: "paid" },
+      chargeSources: { search_pro: "equity", tts: "paid" },
     },
     mcp: { enabled: true, reason: "ok", keyPresent: false, toolLoading: "on-demand", servers: [
       { service: "EnhancedSearch", key: "search_pro", mounted: true, state: "ready", toolLoading: "on-demand" },
@@ -40,7 +37,7 @@ export function baseStatus(overrides = {}) {
     policy: { harnessPolicy: "free-only", allowOverage: false, budgets: { image_generation: 20, tts: 10000, asr: 18000, search_pro: 100, vertical_search: 100, webfetch: 1000, code_interpreter: 100 }, pauseCredits: false, pauseHarness: false },
     realtime: { supported: true, running: false, python: "3.12.16", deps: { websockets: true, sounddevice: true, certifi: true }, pid: null, startedAt: null, lastError: null },
     diagnostics: { checks: [{ id: "node", ok: true, label: "Node.js", detail: "v22" }, { id: "credentials", ok: false, label: "PAYG key", detail: "missing" }], warnings: ["PAYG Key 未配置，Harness 权益不可用"], conflicts: [] },
-    dev: { noKey: false, testedLive: false },
+    dev: { noKey: false },
   };
   return deepMerge(base, overrides);
 }

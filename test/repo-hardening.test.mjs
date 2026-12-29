@@ -12,9 +12,11 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findForbiddenPackPaths, isForbiddenPackPath } from '../scripts/pack-guard.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -76,6 +78,9 @@ test('files whitelist ships runtime, docs, tests and scripts; package is publish
   // The test runner entry points are installed into the tarball, so no shipped script may
   // invoke a file that is not shipped (npm run test / test:media / check / pack:verify).
   for (const shipped of ['scripts/test.mjs', 'scripts/media-test.mjs', 'scripts/check.mjs', 'scripts/voice-test.mjs', 'scripts/verify-pack.mjs', 'test/_isolate.mjs', 'docs/client-tests/run.mjs']) {
+    assert.equal(existsSync(join(root, shipped)), true, 'shipped script/test missing on disk: ' + shipped)
+  }
+  for (const shipped of ['scripts/pack-guard.mjs']) {
     assert.equal(existsSync(join(root, shipped)), true, 'shipped script/test missing on disk: ' + shipped)
   }
 })
@@ -149,6 +154,10 @@ test('CI workflow covers the OS matrix, the 20.10 floor, and the offline gates',
   // Least privilege and a job timeout keep the workflow safe/fast.
   assert.match(yaml, /permissions:\s*\n\s+contents:\s*read/)
   assert.match(yaml, /timeout-minutes:/)
+  // macOS Intel runners can queue for 10+ minutes before the job starts, and the
+  // job timeout includes that queue wait: keep at least 30 minutes of headroom.
+  const timeout = Number(/timeout-minutes:\s*(\d+)/.exec(yaml)?.[1] ?? 0)
+  assert.ok(timeout >= 30, 'CI job timeout should leave queue headroom for macOS Intel runners')
   // The workflow must never invoke live/paid probes or require real credentials.
   assert.equal(/scripts\/probe\.mjs/.test(yaml), false, 'CI must not run the live probe')
   assert.equal(/run:\s*npm\s+install/.test(yaml), false, 'CI does not need to install runtime dependencies')
@@ -213,6 +222,13 @@ test('release-facing metadata files exist and are not accidentally packaged', ()
   for (const forbidden of ['node_modules', '.git', 'pack-dryrun.json', 'coverage']) {
     assert.equal(manifest.files.includes(forbidden), false, 'package.json files must not list ' + forbidden)
   }
+  // The pack guard must cover Python bytecode caches and OS metadata, which `files`
+  // directory entries could otherwise sweep into the tarball.
+  assert.equal(isForbiddenPackPath('realtime/__pycache__/qwen_realtime_voice.cpython-312.pyc'), true)
+  assert.equal(isForbiddenPackPath('realtime/qwen_realtime_voice.py'), false)
+  assert.equal(isForbiddenPackPath('docs/.DS_Store'), true)
+  assert.equal(isForbiddenPackPath('docs/DETAIL.md'), false)
+  assert.deepEqual(findForbiddenPackPaths(['realtime/__pycache__/a.pyc', 'lib/app.js']), ['realtime/__pycache__/a.pyc'])
   const gitignore = read('.gitignore').replace(/\r\n/g, '\n')
   for (const line of ['node_modules/', '*.tgz', '__pycache__/', 'coverage/']) {
     assert.ok(gitignore.includes(line), '.gitignore should ignore ' + line)
@@ -221,6 +237,17 @@ test('release-facing metadata files exist and are not accidentally packaged', ()
   const entry = read('index.js')
   assert.match(entry, /export\s*\{[^}]*\bapply\b[^}]*\}\s*from\s*['"]\.\/lib\/app\.js['"]/)
   assert.equal(/export\s+default\b/.test(entry), false, 'index.js must not add a default export')
+})
+
+test('the live probe validates --json before touching credentials and never prints key fragments', () => {
+  const probe = read('scripts/probe.mjs')
+  // No partial key masks in console output or the report; only ref + prefix flags.
+  assert.equal(/mask\(/.test(probe), false, 'probe must not mask/print key material')
+  assert.match(probe, /prefixOk/)
+  const res = spawnSync(process.execPath, [join(root, 'scripts', 'probe.mjs'), '--json', '--paid'], { cwd: root, encoding: 'utf8', timeout: 15_000, windowsHide: true })
+  assert.equal(res.status, 2, 'a missing --json value must be rejected: ' + (res.stderr || res.stdout || '').slice(0, 200))
+  assert.match(res.stderr || '', /--json requires/)
+  assert.equal(existsSync(join(root, '--paid')), false, 'a flag must never become the report file name')
 })
 
 test('npm pack --dry-run (via verify-pack) succeeds and includes the shipped tests', { timeout: 60_000 }, async () => {
@@ -249,7 +276,7 @@ test('npm pack --dry-run (via verify-pack) succeeds and includes the shipped tes
   ]) {
     assert.ok(packed.has(required), 'tarball is missing ' + required)
   }
-  const forbidden = [...packed].filter((p) => /(^|\/)(node_modules|\.git|coverage|\.tmp)(\/|$)|(^|\/)\.env(?:\.|$)|\.(?:tgz|log|pem|key)$/i.test(p))
+  const forbidden = findForbiddenPackPaths(packed)
   assert.deepEqual(forbidden, [], 'tarball would ship local/secret-shaped files: ' + forbidden.join(', '))
   assert.equal(packed.size > 110, true, 'tarball unexpectedly small (' + packed.size + ' files)')
 })

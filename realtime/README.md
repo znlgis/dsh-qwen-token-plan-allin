@@ -35,7 +35,7 @@ pip install "websockets>=15" sounddevice certifi
 
 1. 从 DSH 凭据库读取 `QWEN_TOKEN_PLAN_CN_API_KEY`（`sk-sp-`），通过**子进程环境变量**注入；Key 不进浏览器、不进命令行参数、不落盘。
 2. 运行 `python realtime/qwen_realtime_voice.py`（可选 `--voice` / `--instructions`）。
-3. 把子进程输出显示在终端/面板中；点击停止（或向子进程发送中断）即可结束会话。
+3. 子进程输出打印到 Host 日志并暂存于 `/status` 的 `realtime.output`（已脱敏）；面板只展示运行状态/最近错误，不内嵌转写文本。点击停止（或向子进程发送中断）即可结束会话。
 
 ### 方式二：本机终端独立运行
 
@@ -54,7 +54,7 @@ python realtime/qwen_realtime_voice.py --voice longanqian --instructions "你是
 |---|---|---|---|
 | `--voice NAME` | `QWEN_REALTIME_VOICE` | `longanqian` | 音色名称。以官方文档/控制台当前可用音色为准，本脚本不内置音色白名单。 |
 | `--instructions TEXT` | `QWEN_REALTIME_INSTRUCTIONS` | `你是语音助手，回答简洁自然。` | 系统指令；留空回落到默认值。 |
-| `--url WSS_URL` | `QWEN_REALTIME_WS_URL` | 官方 `wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime?model=qwen-audio-3.0-realtime-plus` | 仅调试或官方兼容端点使用；默认官方地址。为避免明文发送 Key，非回环地址只允许 `wss://`。 |
+| `--url WSS_URL` | `QWEN_REALTIME_WS_URL` | 官方 `wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime?model=qwen-audio-3.0-realtime-plus` | 仅允许官方 `wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime`（443 端口、无内嵌凭据）或本机回环 IP（`127.0.0.1`/`[::1]`，可 `ws://`）；其它 `wss://` 主机一律拒绝，避免 Bearer Key 被发往第三方。 |
 | `--check` | — | — | 环境自检：不联网、不打开音频流、不需要 Key；输出一行 JSON（见下）。 |
 | `--list-devices` | — | — | 列出本机输入/输出音频设备；不联网、不启动会话。 |
 | `--verbose` | — | 关 | 打印连接事件、清除缓冲等调试信息（不打印 Key）。 |
@@ -128,7 +128,7 @@ python realtime/qwen_realtime_voice.py --voice longanqian --instructions "你是
 
 - **Key 来源唯一**：只从环境变量 `QWEN_TOKEN_PLAN_CN_API_KEY` 读取；不接受命令行参数传入，不写入任何文件、日志或缓存。
 - **输出脱敏**：所有服务端错误、异常信息在打印前都会把 Key 与 `sk-…` 形态的令牌替换为 `[已隐藏]` / `sk-***`；`--check` 只输出 `present` / `validPrefix` 布尔值。
-- **传输**：默认官方 `wss://` 地址并校验证书（`certifi`）；非回环地址拒绝 `ws://` 明文。
+- **传输**：默认官方 `wss://` 地址并校验证书（`certifi`）；仅允许官方主机或显式回环 IP，非回环地址拒绝 `ws://` 明文，拒绝任意第三方 `wss://` 主机、内嵌凭据与非默认端口。
 - **数据流**：音频在本机与 Token Plan 之间直接传输；终端会打印转写文本与模型回复文本——若宿主捕获子进程输出，这些文本可能进入其日志，请按你的隐私要求使用。
 - **不自动重连、不后台常驻、不批量调用**：每次会话由用户手动启动；断线后需重新显式启动。
 

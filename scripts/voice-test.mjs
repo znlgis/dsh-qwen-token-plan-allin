@@ -75,7 +75,8 @@ function spawn(cmd, args, options = {}) {
 }
 
 function cleanEnv(extra = {}) {
-  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+  // Never let test runs drop __pycache__/*.pyc into the published realtime/ directory.
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1' }
   for (const name of [KEY_ENV, 'QWEN_REALTIME_VOICE', 'QWEN_REALTIME_INSTRUCTIONS', 'QWEN_REALTIME_WS_URL', 'QWEN_VOICE_TEST_PYTHON', 'PYTHONPATH']) {
     delete env[name]
   }
@@ -252,11 +253,10 @@ if (python === null) {
   check('python -m py_compile succeeds (bytecode written to a temp cache)', () => {
     const cacheDir = mkdtempSync(join(tmpdir(), 'qwen-voice-pycache-'))
     const pycache = join(ROOT, 'realtime', '__pycache__')
-    const hadPycache = existsSync(pycache)
     try {
       const r = runPython(python, ['-m', 'py_compile', PY_REL], { PYTHONPYCACHEPREFIX: cacheDir })
       assert(r.status === 0, 'py_compile failed: ' + (r.stderr || r.stdout || String(r.error || '')).trim())
-      assert(hadPycache || !existsSync(pycache), 'py_compile wrote realtime/__pycache__ into the repository')
+      assert(!existsSync(pycache), 'py_compile wrote realtime/__pycache__ into the repository')
       return 'syntax OK'
     } finally {
       try { rmSync(cacheDir, { recursive: true, force: true }) } catch { /* temp cleanup is best effort */ }
@@ -307,6 +307,14 @@ if (python === null) {
     assert(r.status === 2, 'expected exit 2, got ' + r.status)
     assert(r.stderr.includes('wss://'), 'error must mention wss://')
     assert(!combined(r).includes(FAKE_SP_KEY), 'fake key leaked to output')
+    // A non-official wss:// host would receive the Bearer key, so it must be refused too.
+    const other = runHelper(python, ['--url', 'wss://evil.example/api-ws/v1/realtime'], { [KEY_ENV]: FAKE_SP_KEY })
+    assert(other.status === 2, 'non-official wss host exit=' + other.status)
+    assert(other.stderr.includes('官方') || other.stderr.includes('wss://'), 'error must explain the official-host restriction')
+    assert(!combined(other).includes(FAKE_SP_KEY), 'fake key leaked to output')
+    const envRedirect = runHelper(python, [], { [KEY_ENV]: FAKE_SP_KEY, QWEN_REALTIME_WS_URL: 'wss://evil.example/api-ws/v1/realtime' })
+    assert(envRedirect.status === 2, 'QWEN_REALTIME_WS_URL non-official host exit=' + envRedirect.status)
+    assert(!combined(envRedirect).includes(FAKE_SP_KEY), 'fake key leaked to output')
     return 'exit 2'
   })
 

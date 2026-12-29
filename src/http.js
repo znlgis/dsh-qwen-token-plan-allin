@@ -8,7 +8,7 @@
 import { INPUT_IMAGE_PATTERN, INPUT_TOO_LARGE_PATTERN, KNOWN_MODELS } from './config.js'
 import { QwenImageError, oversizeError } from './errors.js'
 import { looksLikeErrorPage, sniffMediaType, sniffVideoType } from './media.js'
-import { isAbortError, isNonBlankString } from './util.js'
+import { isAbortError, isNonBlankString, isPrivateHostLiteral } from './util.js'
 
 /** Resolve the transport at call time so a test stub or Host adapter wins over global fetch. */
 export function fetchOf(fetchImpl) {
@@ -200,6 +200,12 @@ export async function downloadImage(url, signal, maxBytes, fetchImpl) {
     if (!header.split(';').map((part) => part.trim().toLowerCase()).includes('base64')) {
       throw new QwenImageError('the returned data URL is not base64-encoded', 'QWEN_IMAGE_BAD_RESPONSE')
     }
+    // Refuse an obviously oversized payload before decoding the whole string into memory.
+    const encodedBytes = url.length - comma - 1
+    const estimatedBytes = Math.floor(encodedBytes * 3 / 4)
+    if (estimatedBytes > maxBytes + 3) {
+      throw oversizeError('the returned data URL image', estimatedBytes, maxBytes, 'maxImageBytes', 'QWEN_IMAGE_DOWNLOAD_TOO_LARGE')
+    }
     const data = new Uint8Array(Buffer.from(url.slice(comma + 1), 'base64'))
     if (data.byteLength > maxBytes) {
       throw oversizeError('the returned data URL image', data.byteLength, maxBytes, 'maxImageBytes', 'QWEN_IMAGE_DOWNLOAD_TOO_LARGE')
@@ -211,10 +217,14 @@ export async function downloadImage(url, signal, maxBytes, fetchImpl) {
     }
     return { data, mediaType }
   }
+  const start = validateResultUrl(url, 'the image URL', 'QWEN_IMAGE_BAD_URL')
   let response
   try {
-    response = await fetchOf(fetchImpl)(url, { signal })
+    response = await followResultRedirects(start, fetchOf(fetchImpl), signal, 'the generated image', 'QWEN_IMAGE_BAD_URL', 'QWEN_IMAGE_DOWNLOAD_FAILED')
   } catch (error) {
+    // Validation failures and redirect-limit errors already carry their final code;
+    // only raw transport errors become a retryable network failure.
+    if (error instanceof QwenImageError) throw error
     // A dropped connection is retryable while the result URL is still valid, so
     // wrap it like the video download does instead of letting a raw TypeError
     // escape the retry policy (which only knows this tool's own error codes).
@@ -245,10 +255,12 @@ export async function downloadImage(url, signal, maxBytes, fetchImpl) {
 /** Download one produced video into bytes plus its media type. */
 export async function downloadVideo(url, signal, maxBytes, fetchImpl) {
   const doFetch = fetchOf(fetchImpl)
+  const start = validateResultUrl(url, 'the video URL', 'QWEN_VIDEO_BAD_URL')
   let response
   try {
-    response = await doFetch(url, { signal })
+    response = await followResultRedirects(start, doFetch, signal, 'the generated video', 'QWEN_VIDEO_BAD_URL', 'QWEN_VIDEO_DOWNLOAD_FAILED')
   } catch (error) {
+    if (error instanceof QwenImageError) throw error
     if (isAbortError(error)) throw error
     throw new QwenImageError(
       'downloading the generated video failed before a response: ' + (error?.message ?? String(error)),
@@ -274,6 +286,52 @@ export async function downloadVideo(url, signal, maxBytes, fetchImpl) {
   const header = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
   const mediaType = header.startsWith('video/') ? header : sniffVideoType(data) ?? 'video/mp4'
   return { data, mediaType }
+}
+
+const MAX_RESULT_REDIRECTS = 5
+
+/** Validate an upstream result URL before fetching it (https only; no credentials or private literals). */
+export function validateResultUrl(raw, what, code) {
+  let url
+  try {
+    url = new URL(String(raw ?? '').trim())
+  } catch {
+    throw new QwenImageError(what + ' is not a valid URL: ' + String(raw ?? '').slice(0, 120), code)
+  }
+  // Legacy OSS result links are still issued over http; upgrade the same host to https.
+  if (url.protocol === 'http:' && /(^|\.)aliyuncs\.com$/iu.test(url.hostname)) {
+    url.protocol = 'https:'
+    if (url.port === '80') url.port = ''
+  }
+  if (url.protocol !== 'https:') {
+    throw new QwenImageError(what + ' must be an https URL; refusing ' + url.protocol + '//' + url.host + url.pathname, code)
+  }
+  if (url.username !== '' || url.password !== '') {
+    throw new QwenImageError(what + ' must not carry embedded credentials', code)
+  }
+  if (isPrivateHostLiteral(url.hostname)) {
+    throw new QwenImageError(what + ' points at a local or private host (' + url.hostname + '), which is refused', code)
+  }
+  return url
+}
+
+/** Fetch a result URL, following redirects manually so every hop passes validateResultUrl again. */
+async function followResultRedirects(start, doFetch, signal, what, badUrlCode, failedCode) {
+  let current = start
+  for (let hops = 0; ; hops += 1) {
+    const response = await doFetch(current.href, { signal, redirect: 'manual' })
+    const status = response.status
+    const location = response.headers.get('location')
+    if (status >= 300 && status < 400 && location) {
+      try { await response.body?.cancel?.() } catch { /* redirect body is throwaway */ }
+      if (hops >= MAX_RESULT_REDIRECTS) {
+        throw new QwenImageError('downloading ' + what + ' redirected more than ' + MAX_RESULT_REDIRECTS + ' times', failedCode)
+      }
+      current = validateResultUrl(new URL(location, current).href, what + ' redirect target', badUrlCode)
+      continue
+    }
+    return response
+  }
 }
 
 /** Submit one asynchronous video task and return its identifier. */

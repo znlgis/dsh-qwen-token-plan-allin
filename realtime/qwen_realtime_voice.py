@@ -37,6 +37,10 @@ SCRIPT_VERSION = "1.0.0"
 # 官方 Token Plan 实时语音地址（北京）；模型与地址均以官方文档为准。
 MODEL_ID = "qwen-audio-3.0-realtime-plus"
 WS_URL = "wss://token-plan.maas.qianwenaiapi.com/api-ws/v1/realtime?model=" + MODEL_ID
+# 允许携带 Bearer Key 连接的主机白名单：仅官方 Token Plan 主机与显式回环字面量。
+# 不能用任意 wss:// 主机，否则 --url / 环境变量可把 Key 发往第三方。
+OFFICIAL_WS_HOST = "token-plan.maas.qianwenaiapi.com"
+LOOPBACK_HOSTS = ("127.0.0.1", "::1")
 
 # 凭据引用名固定为 DSH 凭据库的规范名；只从环境变量读取，不接受命令行传入。
 API_KEY_ENV = "QWEN_TOKEN_PLAN_CN_API_KEY"
@@ -298,15 +302,33 @@ def _pick(cli_value: Optional[str], env_value: Optional[str], default: str) -> s
 
 
 def validate_ws_url(url: str) -> None:
-    """默认只允许官方 wss:// 地址；仅本机回环允许 ws://（便于本地调试），避免明文发送 Key。"""
+    """只允许官方 wss:// 主机（默认端口、无内嵌凭据）；仅显式回环 IP 允许 ws://。
+
+    Key 会以 Authorization: Bearer 发送到该地址，因此不能接受任意 wss:// 主机：
+    否则 --url 或 QWEN_REALTIME_WS_URL 可把订阅 Key 发往第三方。"""
     parsed = urlsplit(url)
-    if parsed.scheme == "wss" and parsed.hostname:
+    hostname = (parsed.hostname or "").lower()
+    bare_host = hostname[1:-1] if hostname.startswith("[") and hostname.endswith("]") else hostname
+    if parsed.username is not None or parsed.password is not None:
+        raise ConfigError(
+            "实时语音地址不能包含内嵌用户名或密码；请去掉 URL 中的凭据。"
+            "默认请勿设置 --url / " + WS_URL_ENV + "。"
+        )
+    if parsed.fragment:
+        raise ConfigError("实时语音地址不能带 #fragment；请只保留官方 wss:// 地址。")
+    if parsed.scheme == "wss" and bare_host == OFFICIAL_WS_HOST:
+        port = parsed.port
+        if port is not None and port != 443:
+            raise ConfigError("实时语音官方端点只允许默认端口 443；请勿改写端口。")
+        if not parsed.path.startswith("/api-ws/v1/realtime"):
+            raise ConfigError("实时语音官方端点路径必须是 /api-ws/v1/realtime；请勿改写路径。")
         return
-    if parsed.scheme == "ws" and parsed.hostname in ("localhost", "127.0.0.1", "::1"):
+    if parsed.scheme in ("ws", "wss") and bare_host in LOOPBACK_HOSTS:
+        # 本地调试/测试桩：仅允许显式回环 IP 字面量（不含 localhost 域名）。
         return
     raise ConfigError(
-        "实时语音地址必须是 wss:// 官方端点；为避免 Key 以明文发送，仅本机回环地址允许 ws://。"
-        "默认请勿设置 --url / " + WS_URL_ENV + "。"
+        "实时语音地址仅允许官方 wss://" + OFFICIAL_WS_HOST + "/api-ws/v1/realtime 或本机回环 IP（127.0.0.1/[::1]）；"
+        "为避免 Key 被发往非官方主机，已拒绝。默认请勿设置 --url / " + WS_URL_ENV + "。"
     )
 
 

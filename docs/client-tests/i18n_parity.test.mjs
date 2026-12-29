@@ -71,17 +71,49 @@ for (const key of used) {
 const families = {
   "tabs.": ["overview", "credentials", "models", "policy", "harness", "media", "voice", "diagnostics"],
   "source.": ["gateway", "estimated", "fallback", "unknown", "credential", "environment", "alias", "none"],
-  "charge.": ["service", "equity", "paid", "credits", "budget", "paused", "unknown"],
+  "charge.": ["equity", "paid", "credits", "budget", "paused", "unknown"],
   "harness.state.": ["ready", "connecting", "failed", "disabled", "waiting-credentials", "unknown"],
   "harness.reason.": ["off", "no-manager", "no-key", "ok", "paused", "none-mounted", "team-unsupported", "plan-ineligible", "init-failed"],
   "policy.budget.": ["image_generation", "tts", "asr", "search_pro", "vertical_search", "webfetch", "code_interpreter"],
-  "refresh.scope.": ["plan", "equities", "serviceQuotas", "models"],
+  "refresh.scope.": ["plan", "equities", "models"],
 };
 for (const [prefix, suffixList] of Object.entries(families)) {
   for (const suffix of suffixList) {
     const key = prefix + suffix;
     assert.ok(key in COPY.zh && key in COPY.en, "dynamic key " + key + " missing from COPY");
   }
+}
+// Removed service free-quota layer and live-verification prompt keys must stay gone from
+// the dictionaries, the locale files, and the client source. (overview.byService is also
+// removed: usage.byService remains accepted from legacy payloads but is not rendered.)
+const deletedKeys = [
+  "charge.service",
+  "refresh.scope.serviceQuotas",
+  "badge.quotaTitle",
+  "panel.notLive",
+  "overview.byService",
+  "overview.quotasLayer",
+  "overview.emptyQuotas",
+  "overview.expiresAt",
+  "diagnostics.testedLive",
+  "diagnostics.notTestedLive",
+];
+for (const key of deletedKeys) {
+  assert.ok(!(key in COPY.zh), "removed key " + key + " still in COPY.zh");
+  assert.ok(!(key in COPY.en), "removed key " + key + " still in COPY.en");
+  assert.ok(!(key in zhUi), "removed key " + key + " still in locale/zh.json");
+  assert.ok(!(key in enUi), "removed key " + key + " still in locale/en.json");
+  assert.ok(!src.includes('"' + key + '"'), "removed key " + key + " is still referenced by client.js");
+}
+// The overview quota copy must describe only the Token Plan benefit layer.
+for (const lang of ["zh", "en"]) {
+  for (const key of ["overview.harnessTitle", "overview.harnessHint", "overview.equitiesLayer"]) {
+    const value = COPY[lang][key];
+    assert.ok(value && value.trim().length > 0, lang + ": " + key + " non-empty");
+    assert.ok(!/两层|第一层|第二层|服务免费|服务自带|two-layer|layer 1|layer 2/i.test(value), lang + ": " + key + " must not mention a two-layer/service quota: " + value);
+  }
+  assert.ok(!/两层|服务免费|two-layer|service free/i.test(JSON.stringify(lang === "zh" ? zhUi : enUi)), lang + ": no stale two-layer/service-quota copy in dictionary");
+  assert.ok(!/联调验证|live-verified/i.test(JSON.stringify(lang === "zh" ? zhUi : enUi)), lang + ": no live-verification prompt copy in dictionary");
 }
 // The Host emits these mcp.reason values (lib/mcp-equity.js + lib/app.js); each one the
 // client maps must have copy in both languages. The client maps them in HARNESS_REASON_KEYS.

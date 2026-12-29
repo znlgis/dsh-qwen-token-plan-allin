@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { HarnessBudget } from '../lib/budget.js'
-import { BUILTIN_TIER_QUOTA, fetchServiceQuotas, fetchTierInfo, isAuthExpiredError } from '../lib/gateway.js'
+import { BUILTIN_TIER_QUOTA, fetchTierInfo, isAuthExpiredError } from '../lib/gateway.js'
 import { QwenConsoleAuth, loadOAuthSession, saveOAuthSession } from '../lib/console-auth.js'
 import { registerEquityMcp, normalizeMcpMode, equityUnitsForDispatch, asrSecondsFromResult } from '../lib/mcp-equity.js'
 
@@ -101,33 +101,36 @@ test('a corrupt main ledger discovered during save is quarantined and merged fro
   assert.ok(logger.warnings.some((w) => w.includes('落盘改用备份')), 'warns that the backup was used')
 })
 
-test('setServiceQuotas drops malformed rows so NaN availability never reaches status or the gate', () => {
-  const target = file('service-rows.json')
-  const b = new HarnessBudget({ config: baseConfig(), filePath: target })
+test('legacy ledger service free quota fields are ignored on load, never reach status or the gate, and are dropped on save', () => {
+  const target = file('legacy-service-rows.json')
+  const ts = Date.now() + 10 * 86400000
+  const legacy = {
+    snapshotId: 'legacy-gen', periodAnchor: ts, periodAnchorSource: 'gateway',
+    tier: { specCode: 'pro', monthlyCredits: 200000, fiveHourCredits: 12000, resetTime: ts, source: 'gateway', fetchedAt: Date.now() },
+    totalCalls: 1, byEquity: {}, byService: { search_pro: 9 },
+    equities: [{ key: 'search_pro', unit: '次', available: 0, total: 500 }], equitiesFetchedAt: Date.now(), equityUsedAtFetch: {},
+    serviceQuotas: [{ key: 'search_pro', unit: '次', available: 10, total: 10, expiresAt: Date.now() + 3600_000 }],
+    serviceQuotasFetchedAt: Date.now(), serviceQuotaUsedAtFetch: {},
+    byBudget: {},
+  }
+  writeFileSync(target, JSON.stringify(legacy))
+  const b = new HarnessBudget({ config: baseConfig({ budgets: { search_pro: 20 } }), filePath: target })
   b.setTier(proTier())
-  b.setEquities(fullEquities())
-  const future = Date.now() + 3600_000
-  b.setServiceQuotas([
-    { key: 'search_pro', available: Number.NaN, total: 10 },
-    { key: 'webfetch', available: 5, total: 10, expiresAt: future },
-    { key: 'tts' },
-    { key: 'asr', available: '3', total: '10' },
-    { key: 'code_interpreter', available: 2, total: 0 },
-    null,
-  ])
   const status = b.status()
-  assert.deepEqual(status.serviceQuotas.map((r) => r.key).sort(), ['asr', 'webfetch'])
-  const webfetch = status.serviceQuotas.find((r) => r.key === 'webfetch')
-  assert.equal(webfetch.remaining, 5)
-  assert.equal(webfetch.expiresAt, future)
-  const asr = status.serviceQuotas.find((r) => r.key === 'asr')
-  assert.equal(asr.remaining, 3)
-  assert.equal(asr.expiresAt, null)
-  const gate = b.gate('webfetch', 1)
-  assert.equal(gate.ok, true)
-  assert.ok(Number.isFinite(gate.freeRemaining), 'freeRemaining must stay finite')
+  assert.equal('serviceQuotas' in status, false, 'status exposes no service free quota rows')
+  assert.equal('serviceQuotasFresh' in status, false)
+  assert.equal(typeof b.serviceQuotaState, 'undefined')
+  // The equity layer is exhausted: the old service snapshot must not keep the gate open.
+  const gate = b.gate('search_pro', 1)
+  assert.equal(gate.ok, false)
+  assert.equal(gate.reason, 'equity')
+  assert.equal(gate.serviceRemaining, undefined)
+  assert.equal(gate.freeRemaining, 0)
+  b.record('search_pro', 1)
   const disk = JSON.parse(readFileSync(target, 'utf8'))
-  assert.deepEqual(disk.serviceQuotas.map((r) => r.key).sort(), ['asr', 'webfetch'])
+  assert.equal('serviceQuotas' in disk, false, 'legacy service snapshot is dropped on save')
+  assert.equal('byService' in disk, false, 'legacy service counter is dropped on save')
+  assert.equal(disk.byEquity.search_pro, 1)
 })
 
 test('prototype-named tool types and ledger keys never pollute counters', () => {
@@ -213,15 +216,15 @@ test('a fresh console equity snapshot is persisted even when another instance al
   assert.equal(a.equityState('search_pro').remaining, 123, 'the post-fetch usage must not be double-subtracted')
 })
 
-test('gateway NotLogined in the capitalised OpenAPI Code field triggers AUTH_EXPIRED', async () => {
+test('gateway NotLogined in the capitalised Code field triggers AUTH_EXPIRED', async () => {
   const fetchImpl = async () => ({ ok: true, status: 200, async text() { return JSON.stringify({ code: '200', data: { Code: 'NotLogined', Message: 'not login' } }) } })
   let caught
   try {
-    await fetchServiceQuotas({ token: 't', fetchImpl })
+    await fetchTierInfo({ token: 't', fetchImpl })
   } catch (error) {
     caught = error
   }
-  assert.ok(caught, 'fetchServiceQuotas must reject on NotLogined')
+  assert.ok(caught, 'fetchTierInfo must reject on NotLogined')
   assert.equal(caught.kind, 'AUTH_EXPIRED')
   assert.equal(caught.apiCode, 'NotLogined')
   assert.equal(isAuthExpiredError(caught), true)

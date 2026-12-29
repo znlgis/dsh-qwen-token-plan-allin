@@ -222,6 +222,31 @@ test('app: monthly budgets appear in status, drive chargeSources, and warn when 
   } finally { process.env.DSH_HOME = savedHome }
 })
 
+test('app: status exposes local per-benefit usage and maps video to the Credits channel', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'qwen-by-equity-'))
+  const savedHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const dir = path.join(home, 'qwen-token-plan-allin')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'budget.json'), JSON.stringify({
+      byEquity: { search_pro: 3, tts: 120 },
+      byBudget: { search_pro: 3 },
+      periodAnchor: Date.now() + 10 * 86400000,
+      periodAnchorSource: 'gateway',
+    }))
+    const { ctx, state } = makeCtx({})
+    apply(ctx, { plan: 'personal-pro', consoleAuth: false, registerProvider: false })
+    await flush()
+    const res = makeRes()
+    await state.routes[0].handler(makeReq('GET', `${ROUTE_PREFIX}/status`), res)
+    const body = JSON.parse(res.body)
+    assert.deepEqual(body.usage.byEquity, { search_pro: 3, tts: 120 }, 'local per-benefit counters reach the panel payload')
+    assert.equal(body.usage.chargeSources.video_generation, 'credits', 'video is always a Credits channel (no Harness equity instance)')
+    for (const off of state.effectDisposers) { try { off() } catch { /* ignore */ } }
+  } finally { process.env.DSH_HOME = savedHome }
+})
+
 test('app: default budgets follow the selected plan (Pro gets Pro free quotas, Standard keeps Standard)', async () => {
   for (const [plan, search, image] of [['personal-pro', 500, 50], ['personal-standard', 100, 20]]) {
     const { ctx, state } = makeCtx({})

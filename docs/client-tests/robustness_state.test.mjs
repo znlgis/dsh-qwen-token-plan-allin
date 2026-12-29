@@ -185,25 +185,74 @@ async function testHarnessReasonLocalization() {
   console.log("ok: real Host mcp.reason values are localized (zh/en)");
 }
 
-// lib/app.js sends dev.liveVerified; older payloads/tests use dev.testedLive. Both must drive
-// the panel chip and diagnostics chip.
+// The Host no longer sends dev.liveVerified / dev.testedLive and the client no longer
+// renders the "not live-verified" chips. Legacy payloads that still carry those flags (or
+// legacy usage.serviceQuotas / service charge sources) must render cleanly without ever
+// showing the verification prompts or a service free-quota section.
+function assertNoLiveOrServiceQuota(ui, label) {
+  for (const phrase of ["联调验证", "尚未使用真实 Key", "已做真实 Key", "服务免费额度", "第一层", "第二层", "两层 Harness"]) {
+    assert.ok(!ui.includes(phrase), label + ": unexpected legacy text " + phrase + " in: " + ui.slice(0, 400));
+  }
+}
 async function testLiveVerifiedFlagCompat() {
-  const live = baseStatus({ dev: { noKey: false, liveVerified: false } });
-  delete live.dev.testedLive;
-  const h = await setup({ handler: () => ({ status: 200, body: live }) });
-  assertClean(h, "liveVerified false");
-  assert.ok(h.ui().includes("尚未使用真实 Key 完成联调验证"), "panel chip driven by dev.liveVerified=false");
+  // Legacy payload: both old flags present, serviceQuotas + service charge source + byService.
+  const legacy = baseStatus({ dev: { noKey: false, liveVerified: false, testedLive: false } });
+  legacy.usage.serviceQuotas = [{ key: "image_generation", label: "图像生成", unit: "张", total: 20, remaining: 18, expiresAt: "2027-03-01T00:00:00.000Z", source: "gateway", fetchedAt: "2026-12-29T01:00:00.000Z" }];
+  legacy.usage.chargeSources = { search_pro: "equity", image_generation: "service", tts: "paid" };
+  legacy.usage.byService = { image_generation: 2 };
+  const h = await setup({ handler: () => ({ status: 200, body: legacy }) });
+  assertClean(h, "legacy liveVerified=false");
+  const overviewUi = h.ui();
+  assertNoLiveOrServiceQuota(overviewUi, "legacy overview");
+  assert.ok(overviewUi.includes("联网搜索增强") && overviewUi.includes("Token Plan 权益"), "benefit equities still render");
+  assert.ok(!overviewUi.includes("图像生成"), "serviceQuotas rows are not rendered");
+  assert.ok(!overviewUi.includes("计费来源未知"), "legacy service charge source is ignored, not shown as unknown");
   await h.click("诊断导出");
-  assert.ok(h.ui().includes("尚未做真实 Key 联调验证"), "diagnostics chip driven by dev.liveVerified=false");
+  assertClean(h, "legacy diagnostics");
+  const diagUi = h.ui();
+  assertNoLiveOrServiceQuota(diagUi, "legacy diagnostics");
+  assert.ok(!diagUi.includes("开发/验证标记"), "no empty dev section when dev.noKey is not true");
   h.dispose();
-  const liveTrue = baseStatus({ dev: { noKey: false, liveVerified: true } });
-  delete liveTrue.dev.testedLive;
+  // Legacy payload with testedLive=true and liveVerified=true.
+  const liveTrue = baseStatus({ dev: { noKey: false, liveVerified: true, testedLive: true } });
   const h2 = await setup({ handler: () => ({ status: 200, body: liveTrue }) });
-  assert.ok(!h2.ui().includes("尚未使用真实 Key 完成联调验证"), "no not-live chip when liveVerified=true");
+  assertClean(h2, "legacy liveVerified=true");
+  assertNoLiveOrServiceQuota(h2.ui(), "legacy liveVerify=true overview");
   await h2.click("诊断导出");
-  assert.ok(h2.ui().includes("已做真实 Key 联调验证"), "diagnostics shows live-verified");
+  assertNoLiveOrServiceQuota(h2.ui(), "legacy liveVerify=true diagnostics");
   h2.dispose();
-  console.log("ok: dev.liveVerified and dev.testedLive both supported");
+  // New payload: only dev.noKey. True shows the no-key chip in the panel header and the
+  // dev section in diagnostics; false omits both (and hides the empty dev section).
+  const noKey = baseStatus({ dev: { noKey: true } });
+  delete noKey.dev.liveVerified;
+  delete noKey.dev.testedLive;
+  const h3 = await setup({ handler: () => ({ status: 200, body: noKey }) });
+  assertClean(h3, "noKey true overview");
+  assertNoLiveOrServiceQuota(h3.ui(), "noKey true overview");
+  assert.ok(h3.ui().includes("无 Key"), "panel header shows common.noKey chip");
+  await h3.click("诊断导出");
+  const noKeyDiag = h3.ui();
+  assertNoLiveOrServiceQuota(noKeyDiag, "noKey true diagnostics");
+  assert.ok(noKeyDiag.includes("开发/验证标记") && noKeyDiag.includes("当前环境未配置 Token Plan Key"), "dev section shows only the noKey hint: " + noKeyDiag.slice(0, 600));
+  h3.dispose();
+  const withKey = baseStatus({ dev: { noKey: false } });
+  const h4 = await setup({ handler: () => ({ status: 200, body: withKey }) });
+  assertClean(h4, "noKey false overview");
+  assertNoLiveOrServiceQuota(h4.ui(), "noKey false overview");
+  await h4.click("诊断导出");
+  const withKeyDiag = h4.ui();
+  assertNoLiveOrServiceQuota(withKeyDiag, "noKey false diagnostics");
+  assert.ok(!withKeyDiag.includes("开发/验证标记"), "empty dev section is not rendered when dev.noKey is false");
+  h4.dispose();
+  // English strings must also be free of verification prompts.
+  const h5 = await setup({ lang: "en-US", navLang: "en-US", handler: () => ({ status: 200, body: legacy }) });
+  assertClean(h5, "english legacy");
+  const enUi = h5.ui();
+  assert.ok(!/live-verified|verified live with a real key/i.test(enUi), "english panel must not show verification prompts: " + enUi.slice(0, 400));
+  await h5.click("Diagnostics");
+  assert.ok(!/live-verified|verified live with a real key/i.test(h5.ui()), "english diagnostics must not show verification prompts");
+  h5.dispose();
+  console.log("ok: legacy liveVerified/testedLive flags and serviceQuotas are silently ignored; only dev.noKey remains");
 }
 
 // Badge refresh notice is transient: closing the popover clears it, so reopening never
@@ -258,23 +307,51 @@ async function testBadgeNoticeResetAndLocalizedPartial() {
   console.log("ok: badge notice resets on close and partial refresh is localized");
 }
 
-// Panel "Refresh now" partial failure also uses localized scope names.
+// Panel "Refresh now" partial failure also uses localized scope names. The Host only
+// reports plan / equities / models; legacy or unknown scopes must not crash and must fall
+// back to the raw token instead of rendering a removed service-quota label.
 async function testPanelPartialRefreshLocalized() {
   const h = await setup({ lang: "en-US", navLang: "en-US", handler: (req) => {
-    if (req.path === "/qwen-token-plan-allin/refresh") return { status: 200, body: Object.assign(baseStatus(), { refreshFailed: ["equities", "serviceQuotas"], refreshErrors: { equities: "equities down" } }) };
+    if (req.path === "/qwen-token-plan-allin/refresh") return { status: 200, body: Object.assign(baseStatus(), { refreshFailed: ["plan", "equities", "models"], refreshErrors: { plan: "gateway down", equities: "equities down", models: "models 503" } }) };
     if (req.path === "/qwen-token-plan-allin/status") return { status: 200, body: baseStatus() };
     return undefined;
   } });
   await h.click("Refresh now");
   assertClean(h, "panel partial refresh");
   const ui = h.ui();
-  assert.ok(ui.includes("Harness benefits") && ui.includes("service free quotas"), "localized scopes in panel notice: " + ui.slice(0, 500));
+  assert.ok(ui.includes("plan quota") && ui.includes("Harness benefits") && ui.includes("model catalog"), "all three known scopes localized in panel notice: " + ui.slice(0, 500));
+  assert.ok(!ui.includes("service free quotas"), "removed serviceQuotas scope must not be localized: " + ui.slice(0, 500));
   assert.ok(!ui.includes("equities,"), "raw keys are not shown in the English panel notice");
   const noticeNode = findAll(h.root(), (n) => n.props.role === "status" && String(n.props.className || "").includes("qtpa-notice"))[0];
   assert.ok(noticeNode, "panel refresh notice present");
   assert.ok(!/[\u4e00-\u9fff]/.test(text(noticeNode)), "no hard-coded Chinese in the English panel partial notice: " + text(noticeNode));
   h.dispose();
-  console.log("ok: panel partial refresh notice is localized");
+  // Legacy Host payload naming the removed scope (plus an unknown future scope): no crash,
+  // no removed label, raw token fallback.
+  const h2 = await setup({ lang: "en-US", navLang: "en-US", handler: (req) => {
+    if (req.path === "/qwen-token-plan-allin/refresh") return { status: 200, body: Object.assign(baseStatus(), { refreshFailed: ["equities", "serviceQuotas", "futureScope"], refreshErrors: { equities: "equities down" } }) };
+    if (req.path === "/qwen-token-plan-allin/status") return { status: 200, body: baseStatus() };
+    return undefined;
+  } });
+  await h2.click("Refresh now");
+  assertClean(h2, "panel legacy refresh scope");
+  const ui2 = h2.ui();
+  assert.ok(ui2.includes("Harness benefits") && ui2.includes("serviceQuotas") && ui2.includes("futureScope"), "known scope localized, removed/unknown scopes fall back to raw token: " + ui2.slice(0, 600));
+  assert.ok(!ui2.includes("service free quotas"), "removed serviceQuotas label is gone");
+  h2.dispose();
+  // Chinese panel: the three known scopes localize; removed scope label never appears.
+  const h3 = await setup({ handler: (req) => {
+    if (req.path === "/qwen-token-plan-allin/refresh") return { status: 200, body: Object.assign(baseStatus(), { refreshFailed: ["plan", "equities", "models"], refreshErrors: {} }) };
+    if (req.path === "/qwen-token-plan-allin/status") return { status: 200, body: baseStatus() };
+    return undefined;
+  } });
+  await h3.click("立即刷新");
+  assertClean(h3, "panel zh partial refresh");
+  const ui3 = h3.ui();
+  assert.ok(ui3.includes("套餐额度") && ui3.includes("Harness 权益") && ui3.includes("模型目录"), "zh known scopes localized: " + ui3.slice(0, 500));
+  assert.ok(!ui3.includes("服务免费额度"), "removed zh serviceQuotas label is gone");
+  h3.dispose();
+  console.log("ok: panel partial refresh notice is localized (plan/equities/models only; legacy scopes fall back)");
 }
 
 // SourceChip title for credential/environment/alias/none must name the actual source

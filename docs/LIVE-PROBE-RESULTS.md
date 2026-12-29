@@ -1,5 +1,7 @@
 # Live 探针实测结果（2026-12-29）
 
+> 后续变更（本记录之后）：插件已不再查询/展示「服务自带免费额度」（`freetier/ListBailianFreetier`、`BssOpenAPI-V3/DescribeFqInstance`），刷新不再因该层失败报错；旧的“尚未使用真实 Key 完成联调验证”提示与 `dev.liveVerified` 硬编码标记也已移除。下文涉及服务免费额度/联调提示的描述均为当时历史状态。
+>
 > 说明：本文是 2026-12-29 的历史实测记录；文中各处测试计数（如 7 套、11/11、78/78、85/85、399 项）是各阶段当时的快照，不代表当前仓库；当前计数与命令见 [`README.md`](../README.md)「开发」与 [`IMPLEMENTATION-STATUS.md`](IMPLEMENTATION-STATUS.md)。
 > 使用用户已配置的 `QWEN_TOKEN_PLAN_CN_API_KEY`（`sk-sp-…aFqM`）与 `BAILIAN_PAYG_API_KEY`（`sk-ws-…Wa04`）；Key 值未写入仓库、日志或报告。付费调用均已获用户“继续执行”确认，按最小规格执行一次（TTS/ASR 各 2 次小请求、1 张 1024×1024 图、1 条 3 秒 480P 视频、若干对话与 1 次 Harness TTS/图像 MCP 调用）。
 
