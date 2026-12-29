@@ -13,11 +13,11 @@
 ## 功能
 
 - **模型 Provider（`qwen-token-plan-allin`）**：千问/DeepSeek 走 Responses（支持 `web_search`、`code_interpreter`、`web_extractor`、`web_search_image`、`image_search` 服务端内置工具），GLM/Kimi/MiniMax 等走 Chat Completions；自动动态目录刷新（默认 30 分钟，不自动做付费能力探测）；套餐感知的模型可见性；思考档位、图片输入、`prompt_cache_key`、重试策略与超时。
-- **媒体工具（Credits，`sk-sp-`）**：`qwen_image_generate`、`qwen_video_generate`（含 HappyHorse/HappyWan 参数、续查、下载上限、工作区约束）、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`（保留 `qwen_image_list` 弃用别名）。工具带 `channel: auto|credits|harness`，当前版本自动模式下统一走 Credits（Harness 媒体映射尚未实机验证）；显式 `channel=harness` 会明确报不可用。
+- **媒体工具（Harness 权益 MCP 优先，`sk-sp-` 的 Credits 兜底）**：`qwen_image_generate`、`qwen_video_generate`（含 HappyHorse/HappyWan 参数、续查、下载上限、工作区约束）、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`（保留 `qwen_image_list` 弃用别名）。工具带 `channel: auto|credits|harness`：`auto`（默认）在 Harness 权益 MCP 已连通且对应权益**还有余额**（按本次请求张数/字符数预检，扣除在途预留）时优先走 MCP 扣权益、不花 Credits——图像走 `TextGenerateImage`（纯文生图，支持 prompt/size/n/negative_prompt/prompt_extend），TTS 走 `TextGenerateSpeech`（输出 WAV，支持 text 与 MCP 音色表），ASR 走 `SpeechGenerateText`（仅公网音频 URL）；参考图/编辑、非 WAV 格式/非 MCP 音色、本地音频文件、带 seed/watermark/非默认模型等 MCP 无法承载的参数，以及权益耗尽/未挂载/未连通时，`auto` 回落 Credits 并在结果 `billing.reason` 说明原因；显式 `channel=credits` 强制 Credits，显式 `channel=harness` 不可用时明确报错（不静默改走 Credits/按量）。已进入 Harness 的调用失败只上抛错误、不自动重试 Credits（避免同一请求双扣费）。视频生成没有独立权益实例，`auto` 仍走 Credits。
 - **决策模型**：`qwen_decide` 调用官方 `/compatible-mode/v1/systemone`（`decision-model`），支持 choice / score / noul 与图片输入，按 Credits 计费。
 - **Harness 权益 MCP**：使用按量付费 Key（`sk-ws-` / 早期 `sk-`）经 `ctx.mcpManager.register` 动态挂载 7 个已知 One Key MCP 服务（搜索增强、垂类搜索、网页抓取、代码解释器、图像生成、TTS、ASR）；默认 `on-demand` 工具加载；按权益额度与开关自动挂/摘。**默认不启用**：仅当你在面板显式选择 `personal-standard`/`personal-pro`，或显式开启 `allow-overage`（88 折按量超额）时才可能挂载；团队版与未知套餐（`auto`）不会启用。
 - **Credits 精度**：控制台 Gateway 的 `per1MonthUsedCredits` / `per1MonthTotalCredits` 精确到 6 位小数，插件据此计算并在面板/徽标/摘要/命令中按千问后台口径保留两位小数（不再由四舍五入到 0.1% 的百分比反推整数，解决了“刷新后额度不变、与后台不一致”的问题）。
-- **额度与预算**：`HarnessBudget` 本地账本 + 可选控制台只读查询（`consoleAuth: false` 默认关闭；打开后可用阿里云 OAuth 2.0 PKCE 或只读 AK/SK 拉取真实套餐 Credits 与 Token Plan 权益额度）。本插件不查询也不管理「服务自带免费额度」（第一层）；刷新不会请求 `freetier/ListBailianFreetier` / `DescribeFqInstance`，也不会因此报「服务免费额度」失败。默认 `harnessPolicy=free-only`：Token Plan 权益额度耗尽即拦截，不自动进入 88 折按量；开启 `allow-overage` 才放行超额（仍受各权益月度预算上限约束）。`pauseCredits` / `pauseHarness` 可本地暂停 Credits 或 Harness 权益通道（不发请求、不扣费）；`budgets` 按权益设置月度上限（默认随套餐取权益额度），用量达上限即停止对应通道（内置工具不再声明、权益 MCP 被摘除、调用前拦截；媒体工具当前统一走 Credits，Harness 媒体适配未接通，因此不存在媒体权益 MCP 通道回退）。Credits 精确余额以控制台为准，本插件只记录调用次数。
+- **额度与预算**：`HarnessBudget` 本地账本 + 可选控制台只读查询（`consoleAuth: false` 默认关闭；打开后可用阿里云 OAuth 2.0 PKCE 或只读 AK/SK 拉取真实套餐 Credits 与 Token Plan 权益额度）。本插件不查询也不管理「服务自带免费额度」（第一层）；刷新不会请求 `freetier/ListBailianFreetier` / `DescribeFqInstance`，也不会因此报「服务免费额度」失败。默认 `harnessPolicy=free-only`：Token Plan 权益额度耗尽即拦截，不自动进入 88 折按量；开启 `allow-overage` 才放行超额（仍受各权益月度预算上限约束）。`pauseCredits` / `pauseHarness` 可本地暂停 Credits 或 Harness 权益通道（不发请求、不扣费）；`budgets` 按权益设置月度上限（默认随套餐取权益额度），用量达上限即停止对应通道（内置工具不再声明、权益 MCP 被摘除、调用前拦截；媒体工具的 Harness 权益 MCP 通道与内置工具共用同一 gate，按本次请求单位数预检，预算/权益不足即回落到 Credits 或拒绝）。Credits 精确余额以控制台为准，本插件只记录调用次数。
 - **面板与命令**：插件详情页（`plugins.bundle.config`）完整面板 + 输入栏轻量徽标；`/qwen-status`、`/qwen-doctor`、`/qwen-models`、`/qwen-usage`、`/qwen-voice`、`/qwen-image`、`/qwen-video`、`/qwen-tts`、`/qwen-asr`、`/qwen-media` 命令；内置 Skill `qwen-token-plan-media`（选型、提示词、成本门槛知识）。
 - **实时语音**：`/qwen-voice` 或面板启动本机 Python 助手（官方 WebSocket 协议、16k 输入/24k 输出、server VAD、转写），Key 经环境变量注入子进程，不进浏览器；缺 Python 依赖时只提示 `pip install`，不自动安装。
 
@@ -73,15 +73,15 @@ dsh --profile qwen-allin-test --host 127.0.0.1 --port 57321 --no-open
 - **仍未验证**：Harness 权益额度在控制台的实际扣减行（已能用网关读到真实余额，但未逐笔核对调用后的变化）；实时语音真实对话（依赖与设备自检已通过，未进行实际语音会话）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似，需在已加载本插件的 DSH 会话中目测确认）；Kimi/MiniMax/GLM-5.x 等新模型（保守配置，未逐一实测）；HappyWan 专有参数/45 秒等。
 - 模型清单与能力部分为官方文档快照 + 合理推断（标注 `_estimated`）；`/models` 刷新后保留 16 个对话模型，首次使用请以实际返回与控制台账目为准。
 - 控制台额度网关（`bailian-cs.console.aliyun.com/cli/api.json`）与 OAuth 客户端参数沿用旧项目实现，属非公开接口，可能变更或不可用；失败自动回退本地估算，不影响核心对话与媒体功能。
-- Harness 媒体工具自动路由（图像/TTS/ASR/视频走 MCP 权益）在本版未接通：原始 Harness MCP 工具已暴露时请由模型直接选择；统一媒体工具默认走 Credits。
+- Harness 媒体工具自动路由已接通（`lib/harness-media.js`）：图像/TTS/ASR 在权益余额存在且 MCP 连通时 `channel=auto` 优先走 MCP；视频无权益实例仍走 Credits。MCP 工具的入参按真实 schema 映射（`bailian_image_gen`：prompt/size/n/negative_prompt/prompt_extend；`bailian_tts`：text/voice（MCP 音色表十档）；`bailian_speech_to_text`：file_urls）。MCP 无法承载的参数（参考图/编辑、非 WAV 格式、非 MCP 音色、本地 ASR 文件、seed/watermark/非默认模型、language_hints/sample_rate 等）自动回落 Credits 并在 `billing.reason` 标明 `harness-unsupported`；MCP 失败不自动重试 Credits。
 - 实时语音仅支持本机运行 DSH 且具备麦克风/扬声器的环境；远程执行主机/无音频环境不可用；`pip` 依赖（`websockets>=15`、`sounddevice`、`certifi`）在作者验收环境中曾安装并通过 `--check`；其他环境缺失时插件只提示命令、不自动安装。
 - 未解析或未注册的自定义模型（`/models` 新增）按保守文本能力处理；不做自动付费探测。
 
 ## 开发
 
 ```powershell
-node scripts/check.mjs           # 全部 JS 语法检查（当前 111/111）
-node scripts/test.mjs            # 核心 134（15 文件）+ 媒体 351（23 文件）= 485 项（离线，不触网）
+node scripts/check.mjs           # 全部 JS 语法检查（当前 115/115）
+node scripts/test.mjs            # 核心 155（18 文件）+ 媒体 351（23 文件）= 506 项（离线，不触网）
 node docs/client-tests/run.mjs   # Web Client 14 套无 DOM 渲染/交互测试（含 i18n 一致性、脱敏/无障碍、状态竞态回归）
 node scripts/voice-test.mjs      # 实时语音脚本 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）
 node scripts/verify-pack.mjs     # npm pack --dry-run 校验：必需文件齐全、无本地/密钥文件混入

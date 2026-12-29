@@ -28,7 +28,7 @@ async function testLoadingAndOverview() {
   assert.ok(ui.includes("88 折按量"), "charge source paid");
   assert.ok(ui.includes("PAYG Key 未配置"), "warning text");
   assert.ok(!ui.includes("联调验证"), "live-verification chip must not render");
-  assert.ok(ui.includes("版本 0.2.0"));
+  assert.ok(ui.includes("版本 0.3.0"));
   assert.ok(ui.includes("sk-sp-…abcd"), "masked key shown");
   assert.ok(!ui.includes("sk-sp-abcdef"), "no plaintext key");
   assert.equal(h.callsTo("/status").length, 1);

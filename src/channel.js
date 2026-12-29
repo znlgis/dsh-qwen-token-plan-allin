@@ -4,7 +4,7 @@
  * Every tool accepts `channel: auto | credits | harness`. `credits` always uses
  * the Token Plan subscription key (sk-sp-). `harness` delegates to the Host's
  * Harness adapter via `deps.callHarness(key, args, exec)` and is only available
- * when the Host says so through `deps.harnessAvailable(key)` (or its
+ * when the Host says so through `deps.harnessAvailable(key, args)` (or its
  * `deps.canHarness` alias) AND provides the adapter. `auto` prefers Harness only
  * when the Host reports it available, and otherwise falls back to Credits — the
  * fallback is always reported in the result so the caller can see which ledger
@@ -37,7 +37,7 @@ export function parseChannel(value) {
  * or `canHarness`; a missing dependency, a throw, or a non-boolean answer is
  * treated as unavailable so `auto` stays on Credits.
  */
-export async function harnessAvailable(deps, key) {
+export async function harnessAvailable(deps, key, args) {
   if (deps === null || typeof deps !== 'object') return false
   if (typeof deps.callHarness !== 'function') return false
   const probe = typeof deps.harnessAvailable === 'function'
@@ -48,13 +48,40 @@ export async function harnessAvailable(deps, key) {
   if (probe === undefined) return false
   let answer
   try {
-    answer = await probe(key)
+    answer = await probe(key, args)
   } catch {
     return false
   }
   if (answer === true) return true
   if (answer !== null && typeof answer === 'object' && !Array.isArray(answer) && answer.available === true) return true
   return false
+}
+
+/**
+ * Ask the Host why Harness is unavailable for one call. Returns undefined when
+ * the probe has no opinion (missing dependency, throw, or a plain boolean); a
+ * non-empty string reason from an `{ available: false, reason }` answer is kept
+ * so `billing.reason` can tell equity exhaustion apart from a missing adapter.
+ */
+async function harnessUnavailableReason(deps, key, args) {
+  if (deps === null || typeof deps !== 'object') return undefined
+  if (typeof deps.callHarness !== 'function') return undefined
+  const probe = typeof deps.harnessAvailable === 'function'
+    ? deps.harnessAvailable
+    : typeof deps.canHarness === 'function'
+      ? deps.canHarness
+      : undefined
+  if (probe === undefined) return undefined
+  let answer
+  try {
+    answer = await probe(key, args)
+  } catch {
+    return undefined
+  }
+  if (answer !== null && typeof answer === 'object' && !Array.isArray(answer) && typeof answer.reason === 'string' && answer.reason.trim() !== '') {
+    return answer.reason.trim()
+  }
+  return undefined
 }
 
 /**
@@ -66,13 +93,15 @@ export async function harnessAvailable(deps, key) {
  * @returns {{ channel: 'credits'|'harness', requested: string, harnessAvailable: boolean, fallback: boolean, reason?: string }}
  */
 export async function resolveChannel(options) {
-  const { requested, deps, key, allowHarness = true } = options
-  const available = await harnessAvailable(deps, key)
+  const { requested, deps, key, args, allowHarness = true } = options
+  const available = await harnessAvailable(deps, key, args)
   if (requested === 'credits') return { channel: 'credits', requested, harnessAvailable: available, fallback: false }
   if (requested === 'harness') {
     if (!available) {
+      const unavailableReason = await harnessUnavailableReason(deps, key, args)
       throw new QwenImageError(
         'channel "harness" was requested for ' + key + ', but the Host has not provided an available Harness adapter for it; '
+          + (unavailableReason === undefined ? '' : '(' + unavailableReason + ') ')
           + 'use channel "credits" (or "auto") to run on Token Plan Credits. No request was sent and nothing was charged.',
         'QWEN_HARNESS_UNAVAILABLE',
       )
@@ -80,12 +109,13 @@ export async function resolveChannel(options) {
     return { channel: 'harness', requested, harnessAvailable: true, fallback: false }
   }
   if (available && allowHarness) return { channel: 'harness', requested, harnessAvailable: true, fallback: false }
+  const unavailableReason = available ? undefined : await harnessUnavailableReason(deps, key, args)
   return {
     channel: 'credits',
     requested,
     harnessAvailable: available,
     fallback: true,
-    reason: available && !allowHarness ? 'local-file-requires-credits' : 'harness-unavailable',
+    reason: available && !allowHarness ? 'local-file-requires-credits' : (unavailableReason ?? 'harness-unavailable'),
   }
 }
 

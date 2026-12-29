@@ -36,7 +36,7 @@
 
 - **控制台额度查询网关与 OAuth 流程**：用户没有阿里云账号、明确不需要 OAuth，已取消授权并保持 `consoleAuth: false`；未配置 AK/SK，真实额度查询未启用、未实测；当前面板的套餐/权益数字为本地估算，真实余额请以控制台为准。
 - **实时语音真实会话**：已安装 `websockets 17.4`、`sounddevice 0.5.6`，`--check` 返回 `ok:true` 且音频输入/输出设备可用；但尚未进行真实语音对话。
-- **Harness 媒体自动路由**：`channel=auto` 仍回退 Credits（未接通 MCP 媒体映射）；原始 Harness MCP 工具需由模型直接调用。
+- **Harness 媒体自动路由**：本记录之后已接通（见 `docs/IMPLEMENTATION-STATUS.md` §1 与 `lib/harness-media.js`）；当时 `channel=auto` 仍回退 Credits，原始 Harness MCP 工具由模型直接调用。
 - **插件内 MCP 运行时挂载**：已在隔离 profile（`plan=personal-pro`）验收：7 个服务全部 connected/mounted；`plan=auto` 下仍按安全策略默认关闭。
 - **面板 / 徽标真实浏览器渲染**：仅做客户端离线 6 套测试与页面引用检查，未目测真实页面。
 - **部分新模型参数**（qwen4-35b-a3b、团队专属 Kimi/MiniMax/GLM-5.1/5 等）仍为推断值，未逐个实测；模型清单与能力显示以实际返回为准。

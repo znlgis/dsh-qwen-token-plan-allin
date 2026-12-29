@@ -103,7 +103,7 @@
 ### qwen-audio-3.0-asr-flash（非实时语音识别）
 - 工具：`qwen_asr_transcribe`；端点 `POST https://token-plan.maas.qianwenaiapi.com/api/v1/services/aigc/multimodal-generation/generation`。
 - 输入：本地工作区音频（插件编码为 data URL，≤约 20MiB）或公网 https URL；`format` 必填（按扩展名或参数）；音频时长 **≤5 分钟**（超长先切分；工具无法本地判断时长时由上游拒绝）。
-- 输出：转写文本、句级信息（如返回）与 usage；当前版本统一走 Credits（Harness 媒体适配未接通，显式 `harness` 报不可用）。
+- 输出：转写文本、句级信息（如返回）与 usage；公网 https URL 在 `channel=auto` 下优先走 Harness 权益 MCP（`SpeechGenerateText`），本地文件或带 `sample_rate`/`language_hints`/`model` 时回落 Credits；显式 `harness` 不可用时报错。
 - 限制：非实时；不支持实时流式 ASR。
 
 ### decision-model（决策模型）

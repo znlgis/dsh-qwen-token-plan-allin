@@ -27,7 +27,7 @@ export function registerImageTool(ctx, config, deps = {}) {
       + 'Use prompts (up to 6 entries) for a whole set, or count to redraw one prompt. name_prefix names the files, '
       + 'and every call appends a manifest recording the prompt and parameters. Pass image_urls to edit existing images. '
       + 'Generation takes tens of seconds per image. '
-      + 'The optional channel argument is auto (default), credits or harness; auto only uses Harness when the Host adapter is available and otherwise falls back to Credits.',
+      + 'The optional channel argument is auto (default), credits or harness; auto prefers the Harness entitlement MCP (TextGenerateImage) for plain text-to-image when its equity balance is available and falls back to Credits otherwise (with billing.reason explaining why).',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -110,7 +110,7 @@ export function registerImageTool(ctx, config, deps = {}) {
         channel: {
           type: 'string',
           enum: ['auto', 'credits', 'harness'],
-          description: 'Billing channel: auto (default; Harness only when the Host enables it, otherwise Credits), credits, or harness (errors if no Harness adapter is available; never silently falls back).',
+          description: 'Billing channel: auto (default; Harness equity MCP first when connected and equity remains, otherwise Credits), credits (force Token Plan Credits), or harness (force Harness; errors if unavailable; never silently falls back).',
         },
       },
     },
@@ -200,7 +200,7 @@ export function registerImageTool(ctx, config, deps = {}) {
     timeoutMs: imageToolTimeoutMs(config),
     async execute(args, exec) {
       const requested = parseChannel(args?.channel)
-      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.image })
+      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.image, args })
       if (selection.channel === 'harness') return delegateHarness(deps, HARNESS_KEYS.image, args, exec, selection)
 
       const options = parseArgs(args, config)

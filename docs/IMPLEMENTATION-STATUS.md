@@ -1,4 +1,4 @@
-# 实施与验收状态（v0.2.0）
+# 实施与验收状态（v0.3.0）
 
 > 记录时间：2026-12-29（离线验证数字为收尾时实测；CI 以 `.github/workflows/ci.yml` 为准）。范围：按已确认方案实施 `@dsh-gis/dsh-qwen-token-plan-allin`（`qwen-token-plan-allin`），兼容 DSH `>=0.4.0-rc.1 <0.5.0-0`、Node `>=20.10`。仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>。未发布 npm；本次收尾验证未重新发送真实 Token Plan / Harness API 请求，第 3、4 节为作者本机 2026-12-29 的历史 live 记录（同日后续 OAuth/AK/SK 真实额度实测见 LIVE-PROBE-RESULTS §7–§9）。
 
@@ -6,10 +6,10 @@
 
 | 模块 | 交付 | 位置 |
 |---|---|---|
-| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.2.0`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
+| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.3.0`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
 | 零依赖 DSH 0.4 兼容层 | LlmAdapter 形状、带 `failure`/`code` 自有属性的 LlmError、retry policy、归属头、错误分类 | `lib/dsh-compat.js` |
 | 模型 provider | `qwen-token-plan-allin`；Responses + Chat 双协议、流式解析、思考档位、图片输入、prompt_cache_key、重试策略、动态目录（无自动付费探测）、套餐可见性 | `lib/app.js`、`lib/adapter.js`、`lib/catalog.js`、`lib/model-plans.js`、`lib/builtin-catalog.json` |
-| 媒体工具 | `qwen_image_generate`、`qwen_video_generate`、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`、`qwen_image_list`（弃用别名）；工作区/大小/下载/续查/manifest/安全校验；`channel=auto|credits|harness`（当前 auto=Credits） | `src/`、`src/register.js` |
+| 媒体工具 | `qwen_image_generate`、`qwen_video_generate`、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`、`qwen_image_list`（弃用别名）；工作区/大小/下载/续查/manifest/安全校验；`channel=auto|credits|harness`（`auto`：图像/TTS/ASR 在权益 MCP 连通且余额足够时优先 Harness，否则回落 Credits；视频始终 Credits） | `src/`、`src/register.js`、`lib/harness-media.js` |
 | 决策模型 | `qwen_decide` → `/compatible-mode/v1/systemone`，`decision-model`，choice/score/noul 与图片 | `lib/app.js` |
 | Harness 权益 MCP | 7 个已知服务经 `ctx.mcpManager.register` 动态挂载、`on-demand`、额度守卫与自动挂摘；仅显式 Standard/Pro 或 `allow-overage` 时启用，默认关闭 | `lib/mcp-equity.js`、`lib/budget.js`、`lib/app.js` |
 | 额度 / 预算 | 本地账本（按周期、按能力单位）、Token Plan 权益额度（不查询服务自带免费额度）、可选控制台只读查询（`consoleAuth` 默认关闭）、`free-only` 默认拦截、超额显式开启 | `lib/budget.js`、`lib/gateway.js`、`lib/console-auth.js`、`lib/app.js` |
@@ -22,11 +22,11 @@
 
 | 检查 | 结果 |
 |---|---|
-| `node scripts/check.mjs` | 111/111 文件语法通过 |
-| `node scripts/test.mjs` | 核心 134/134 + 媒体 351/351 = 485 项全部通过；不触网、不需 Key |
+| `node scripts/check.mjs` | 115/115 文件语法通过 |
+| `node scripts/test.mjs` | 核心 155/155 + 媒体 351/351 = 506 项全部通过；不触网、不需 Key |
 | `node docs/client-tests/run.mjs` | 14/14 套件通过（原有 11 套 + `i18n_parity`、`a11y_redaction`、`robustness_state`：COPY↔locale 一致性、脱敏/无障碍、状态竞态与重复点击回归） |
 | `node scripts/voice-test.mjs` | 21 passed / 0 failed / 1 skipped（依赖已齐全时跳过缺依赖用例；静态、`py_compile`、参数/环境行为；不联网、不打开音频设备） |
-| `node scripts/verify-pack.mjs` | `pack: 136 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
+| `node scripts/verify-pack.mjs` | `pack: 140 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
 | GitHub Actions CI | `.github/workflows/ci.yml`：ubuntu（Node 20.10.0 下限 + 20/22/24）、windows-latest / macos-15-intel（Node 22；macOS 固定 Intel 镜像以规避 arm64 托管 runner 容量不足导致的排队取消）；步骤为 `npm run check` → `npm test` → `npm run test:client` → `node scripts/voice-test.mjs --require-python` → `npm run pack:verify`。本地可用 `npm run ci` 一次跑完离线门禁 |
 | 隔离 profile 装载 | 临时 `DSH_HOME` 下 `qwen-allin-test` profile（`dsh plugin add link:...`，起 web `127.0.0.1`）：日志无插件激活错误；带启动 token 的会话 `GET /qwen-token-plan-allin/status` → 200，`provider.registered=true`、`models=25`、`mcp.enabled=false`、`policy=free-only`、`media.enabled=true`、`realtime.supported=true`（Python 3.12.16）；无密钥泄露 |
 | 隔离 profile API 行为 | `POST /credentials` 非法前缀（`sk-ws-` 填入 Token Plan 槽位）→ 400 `WRONG_KEY_TYPE` 且不写入；无 Key 时 `POST /refresh {scope:"models"}` → 200 并报告 `models` 失败、`missing-credential`；页面已引用 `@dsh-gis/dsh-qwen-token-plan-allin/client.js` |
@@ -64,7 +64,7 @@
 - **桌面 DSH 激活待重启**：安装已落盘，但当前运行的 desktop 实例未加载；重启后需在新会话确认 Plugins 页标题/图标/详情、模型选择器中的 `qwen-token-plan-allin`、面板 8 页签与输入栏徽标，以及 Harness MCP 7/7 connected（真实页面渲染与 `/qwen-*` 命令展示尚未目测）。
 - **控制台真实额度**：OAuth 与系统级只读 AK/SK 均已实测拉到真实套餐 Credits 与权益余额（见 LIVE-PROBE-RESULTS §7–§9）；未做的是权益扣减逐笔核对与 OAuth 跨天续期验证。仓库默认 `consoleAuth: false`，需显式开启才查询。
 - **实时语音真实对话**：依赖和音频设备自检通过，但尚未开口实测。
-- **Harness 权益额度扣减与媒体自动路由**：MCP 挂载与工具调用已验，但未核对控制台权益余额扣减；`channel:auto` 仍回退 Credits（Harness 媒体自动路由未接通）。插件已移除服务自带免费额度（第一层）的获取与展示，不展示该层扣减。
+- **Harness 权益额度扣减与媒体自动路由**：MCP 挂载与工具调用已验，但未核对控制台权益余额扣减。插件已移除服务自带免费额度（第一层）的获取与展示，不展示该层扣减。**媒体自动路由已接通**（`lib/harness-media.js`）：`channel:auto` 在 Harness 权益 MCP 已连通、权益余额按本次请求单位数足够且参数可映射时优先经 MCP 执行（图像 `TextGenerateImage`、TTS `TextGenerateSpeech`、ASR `SpeechGenerateText`），扣权益不花 Credits；权益耗尽/未连通/不支持的参数回落 Credits 并在 `billing.reason` 说明；已进入 Harness 的失败不自动重试 Credits。离线单测（`test/harness-media-unit.test.mjs`，14 项）、经真实 `apply()` 的集成测试（`test/harness-media-integration.test.mjs`，4 项）与权益门控测试（`test/media-routing-gate.test.mjs`，3 项）覆盖；**真实账号已实机验证图像**：`qwen_image_generate({prompt})` 默认 `channel=auto` 返回 `model=mcp:bailian_image_gen`、`channel=harness`、`billing.fallback=false`，本地记 1 张权益、未耗 Credits；TTS/ASR 经统一工具走 MCP 的实机调用与控制台逐笔扣减仍待确认。
 - **面板/徽标真实浏览器渲染、插件重载行为、`/qwen-*` 命令展示**：仅离线契约/客户端测试与页面引用检查。
 - **部分模型参数与团队版**：`_estimated` 规格、Kimi/MiniMax/GLM-5.x、思考档位逐档、`prompt_cache_key`、视觉图片输入端到端、HappyWan 专有参数/45s/编辑延长、团队版模型等未逐一实测。
 - **未发布 npm**；作者本机当时已停止隔离测试服务，临时 `DSH_HOME` 位于 `%TEMP%\dsh-qwen-allin-home`（仅用于复测，非仓库内容）。
@@ -75,4 +75,4 @@
 1. **在已加载本插件的 DSH 会话中确认**：Plugins 页标题/图标/详情、模型选择器中的 `qwen-token-plan-allin`、面板 8 页签与输入栏徽标，以及 Harness MCP 7/7 connected（真实浏览器渲染与插槽挂载尚未由自动化覆盖）。
 2. 需要真实额度时：配置只读 RAM AK/SK（`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`）或完成 OAuth，并将 `consoleAuth` 设为 `true`；仓库默认仍为 `false`。
 3. 实时语音实测需用户使用本机麦克风/扬声器运行 `/qwen-voice`（或面板启动）。
-4. 如需要，再接通 Harness 媒体自动路由（`callHarness` 映射）并发布 npm。
+4. 在真实账号下用 `channel=auto` 各实调一次图像/TTS/ASR（MCP 路径），并核对控制台账单的权益余额扣减；之后发布 npm。

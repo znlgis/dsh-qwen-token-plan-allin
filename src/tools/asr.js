@@ -32,7 +32,7 @@ export function registerAsrTool(ctx, config, deps = {}) {
       + 'the file/URL extension unless format is given. Single requests are limited to 5 minutes of audio; clips cannot be '
       + 'measured locally, so an over-long clip is rejected by the service and reported as QWEN_ASR_AUDIO_TOO_LONG (split it). '
       + 'Returns text, sentence-level detail and usage (duration). The optional channel argument is auto (default), credits or '
-      + 'harness; auto uses Harness only for URLs when the Host adapter is available, and falls back to Credits otherwise. '
+      + 'harness; auto prefers the Harness entitlement MCP (SpeechGenerateText, public URLs only) when its equity balance is available, and falls back to Credits otherwise. '
       + 'A paid transcription request is never retried automatically.',
     parameters: {
       type: 'object',
@@ -44,7 +44,7 @@ export function registerAsrTool(ctx, config, deps = {}) {
         },
         audio_url: {
           type: 'string',
-          description: 'Public https URL of the audio to transcribe (the service fetches it). Must be https, without embedded credentials or local/private hosts. Cannot be combined with audio_path. Under channel=auto, URLs may use Harness when the Host enables it.',
+          description: 'Public https URL of the audio to transcribe (the service fetches it). Must be https, without embedded credentials or local/private hosts. Cannot be combined with audio_path. Under channel=auto, URLs prefer the Harness entitlement MCP when its equity balance is available.',
         },
         format: {
           type: 'string',
@@ -68,7 +68,7 @@ export function registerAsrTool(ctx, config, deps = {}) {
         channel: {
           type: 'string',
           enum: ['auto', 'credits', 'harness'],
-          description: 'Billing channel: auto (default; harness for URLs only when the Host enables it, otherwise Credits), credits, or harness (errors if no Harness adapter is available; never silently falls back).',
+          description: 'Billing channel: auto (default; Harness equity MCP first for public URLs when connected and equity remains, otherwise Credits), credits (force Token Plan Credits), or harness (force Harness; errors if unavailable; never silently falls back).',
         },
       },
     },
@@ -135,7 +135,7 @@ export function registerAsrTool(ctx, config, deps = {}) {
       // only), so auto stays on Credits for them; an explicit harness choice is
       // still handed to the Host to accept or reject.
       const usesLocalPath = args?.audio_path !== undefined
-      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.asr, allowHarness: !usesLocalPath })
+      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.asr, args, allowHarness: !usesLocalPath })
       if (selection.channel === 'harness') return delegateHarness(deps, HARNESS_KEYS.asr, args, exec, selection)
 
       const options = parseAsrArgs(args, config)

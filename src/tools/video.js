@@ -30,7 +30,7 @@ export function registerVideoTool(ctx, config, deps = {}) {
       + 'that task_id to keep waiting and download the finished MP4. A pending result has no video field, only taskId and '
       + 'message; submitted ids are also listed in .pending-tasks.json in the output directory. Rendering usually takes '
       + 'between one and several minutes. '
-      + 'The optional channel argument is auto (default), credits or harness; auto only uses Harness when the Host adapter is available and otherwise falls back to Credits.',
+      + 'The optional channel argument is auto (default), credits or harness; video has no Harness equity instance so auto uses Credits.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -105,7 +105,7 @@ export function registerVideoTool(ctx, config, deps = {}) {
         channel: {
           type: 'string',
           enum: ['auto', 'credits', 'harness'],
-          description: 'Billing channel: auto (default; Harness only when the Host enables it, otherwise Credits), credits, or harness (errors if no Harness adapter is available; never silently falls back).',
+          description: 'Billing channel: auto (default; video always uses Credits because it has no Harness equity instance), credits, or harness (errors if no Harness adapter is available; never silently falls back).',
         },
       },
     },
@@ -195,7 +195,7 @@ export function registerVideoTool(ctx, config, deps = {}) {
     timeoutMs: videoToolTimeoutMs(config),
     async execute(args, exec) {
       const requested = parseChannel(args?.channel)
-      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.video })
+      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.video, args })
       if (selection.channel === 'harness') return delegateHarness(deps, HARNESS_KEYS.video, args, exec, selection)
 
       const options = parseVideoArgs(args, config)

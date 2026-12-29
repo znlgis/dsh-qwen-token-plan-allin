@@ -19,10 +19,13 @@
  *   - resolveKey?: (apiKeyEnv, ctx) => Promise<string> | string
  *       Resolve the Token Plan key; the default reads ctx.get('credentials') then
  *       process.env[apiKeyEnv]. The result is still checked for the sk-sp- prefix.
- *   - harnessAvailable?: (key: 'image'|'video'|'tts'|'asr') => boolean | Promise<boolean>
+ *   - harnessAvailable?: (key: 'image'|'video'|'tts'|'asr', args?) => boolean | Promise<boolean>
  *       'canHarness' is accepted as an alias. Only `true` (or `{ available: true }`)
  *       enables Harness; any other answer, a missing probe, a missing callHarness or
- *       a thrown probe makes `channel: auto` fall back to Credits.
+ *       a thrown probe makes `channel: auto` fall back to Credits. A probe may
+ *       inspect the call's arguments to decide whether this specific request can
+ *       be served by Harness (for example, an unsupported parameter stays on
+ *       Credits); `{ available: false, reason }` explains the fallback.
  *   - callHarness?: (key, args, exec?) => Promise<object>
  *       Execute one media call through the Host's Harness adapter. Its result
  *       should match the tool's output shape; the tool stamps `channel: 'harness'`

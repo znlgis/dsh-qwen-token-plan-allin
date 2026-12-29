@@ -34,7 +34,7 @@ export function registerTtsTool(ctx, config, deps = {}) {
     description: 'Synthesize speech from text with the Qwen Token Plan TTS model (qwen-audio-3.0-tts-plus by default) '
       + 'and save the audio into the session workspace under qwen-audio/ (mp3 by default, or wav/pcm/opus; 22050 Hz by default). '
       + 'Returns the saved path, bytes, format and the service usage. Text is billed by characters. '
-      + 'The optional channel argument is auto (default), credits or harness; auto only uses Harness when the Host adapter is available and otherwise falls back to Credits. '
+      + 'The optional channel argument is auto (default), credits or harness; auto prefers the Harness entitlement MCP (TextGenerateSpeech, WAV output) when its equity balance is available and falls back to Credits otherwise (with billing.reason explaining why). '
       + 'A paid synthesis request is never retried automatically.',
     parameters: {
       type: 'object',
@@ -73,7 +73,7 @@ export function registerTtsTool(ctx, config, deps = {}) {
         channel: {
           type: 'string',
           enum: ['auto', 'credits', 'harness'],
-          description: 'Billing channel: auto (default; Harness only when the Host enables it, otherwise Credits), credits, or harness (errors if no Harness adapter is available; never silently falls back).',
+          description: 'Billing channel: auto (default; Harness equity MCP first when connected and equity remains, otherwise Credits), credits (force Token Plan Credits), or harness (force Harness; errors if unavailable; never silently falls back).',
         },
       },
     },
@@ -134,7 +134,7 @@ export function registerTtsTool(ctx, config, deps = {}) {
     timeoutMs: ttsToolTimeoutMs(config),
     async execute(args, exec) {
       const requested = parseChannel(args?.channel)
-      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.tts })
+      const selection = await resolveChannel({ requested, deps, key: HARNESS_KEYS.tts, args })
       if (selection.channel === 'harness') return delegateHarness(deps, HARNESS_KEYS.tts, args, exec, selection)
 
       const options = parseTtsArgs(args, config)

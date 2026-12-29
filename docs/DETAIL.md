@@ -1,6 +1,6 @@
 # 千问 Token Plan 全能版（`@dsh-gis/dsh-qwen-token-plan-allin`）· 插件详情
 
-> 版本：`0.2.0` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
+> 版本：`0.3.0` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
 > 本文面向使用者与管理员，说明能力、安装与凭据配置、计费边界、工具与命令、实时语音、验证状态和限制。方案与调研（历史设计存档，当前行为以本文与 README 为准）见 [`docs/PROPOSAL.md`](PROPOSAL.md) 与 [`docs/research/`](research/)。
 
 ## 一、验证状态（请先读）
@@ -11,11 +11,11 @@
 - **实测发现并已修正**：TTS 服务拒绝省略/空 `voice`（400 `InvalidParameter: Request voice is invalid!`），工具默认 voice 已改为 `longanlingxin`；探针 ASR 改为先用 TTS 生成真实语音再识别（静音 WAV 会 400）；`consoleAuth=false` 时 `/login` 返回 `not-available` 不再启动 OAuth。
 - **第二轮验收**：已安装 `websockets 17.4`、`sounddevice 0.5.6`，`realtime/qwen_realtime_voice.py --check` 返回 `ok:true`（输入/输出设备可用）；隔离 profile 设 `plan: personal-pro` 后 Harness 7 个 MCP 全部 `connected`/`mounted=true`（修复了 `mcpManager` 未注入导致的 `no-manager`），`EnhancedSearch/search_pro` 实调成功；本地估算 Pro 月额度修正为 200,000 Credits；`consoleAuth` 启用后 `/login` 能打开官方阿里云 OAuth 登录页。
 - **控制台真实额度实测（同日后续，见 LIVE-PROBE-RESULTS §7–§9）**：OAuth 2.0 PKCE 与系统级只读 AK/SK 两条路径均成功拉取真实套餐 Credits（Pro 200,000）与 7 项 Token Plan 权益余额（`tier.source=gateway`、`auth.mode=oauth|aksk`）；随后用户退出 OAuth，桌面端改走 AK/SK，`consoleAuth` 当前配置见各 profile 实际设置（仓库默认仍为 `false`）。
-- **尚未实测**：Harness 权益额度在控制台的实际扣减行（已能读到真实余额，未逐笔核对调用后变化）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；Harness 媒体自动路由（`channel:auto` 仍回退 Credits）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。
+- **尚未实测**：Harness 权益额度在控制台的实际扣减行（已能读到真实余额，未逐笔核对调用后变化）；实时语音真实对话（依赖与设备自检通过，未进行实际语音会话）；真实 DSH 会话中的面板/徽标浏览器渲染与 `/qwen-*` 命令展示（自动化测试为 DOM-free 近似）；Kimi/MiniMax/GLM-5.x 等未逐一实测（保守配置）；HappyWan 专有参数/45s 未验；团队版与管理 API 未验。Harness 媒体自动路由已接线并有离线单测/集成测试覆盖（见下），真实账号下走 MCP 生成一次图片/TTS/ASR 并核对控制台权益扣减仍待实机确认。
 - 模型目录仍为官方文档快照 + 合理推断（部分标注 `_estimated`）；`/models` 刷新后只保留对话模型（16 个），媒体模型清单仍按配置；首次使用请以实际返回与控制台账目为准。
-- Harness 媒体自动路由（统一媒体工具经 Harness MCP 执行图像/TTS/ASR/视频）**本版未接通**：`channel: auto` 在宿主未注入可用 Harness 适配器时一律走 Credits；显式 `channel=harness` 会明确报不可用。原始 Harness MCP 工具可用时，请由模型直接选择调用。
+- Harness 媒体自动路由（`lib/harness-media.js`，2026-12-29 接通）：图像/TTS/ASR 在 Harness 权益 MCP 已连通、对应权益按本次请求单位数仍有余额（扣除在途预留）且参数能被 MCP 承载时，`channel: auto` 优先经 MCP 执行、扣权益不花 Credits；权益耗尽/未挂载/未连通或参数无法映射（参考图/编辑、非 WAV、非 MCP 音色、本地 ASR 文件、seed/watermark/非默认模型、language_hints/sample_rate 等）回落 Credits 并在 `billing.reason` 说明（`harness-unavailable` / `harness-unsupported`）。显式 `channel=harness` 不可用时明确报错；已进入 Harness 的调用失败不自动重试 Credits。视频生成无独立权益实例，`auto` 仍走 Credits。
 - 历史记录（作者本机 2026-12-29，DSH `0.4.0-rc.1`）：已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 当时已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`。该记录不代表当前机器状态；请在已加载本插件的 DSH 会话中确认实际效果。
-- 离线验证（2026-12-29 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 111/111 文件；`node scripts/test.mjs` 核心 134 项（15 文件）+ 媒体 351 项（23 文件）= 485 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 136 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
+- 离线验证（2026-12-30 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 115/115 文件；`node scripts/test.mjs` 核心 155 项（18 文件）+ 媒体 351 项（23 文件）= 506 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 140 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
 
 ## 二、能做什么
 
@@ -24,10 +24,10 @@
 | 模型对话 / 推理 / 视觉 | 自定义 provider `qwen-token-plan-allin`：千问/DeepSeek 等走 Responses，GLM/Kimi/MiniMax 等走 Chat Completions；支持思考档位、图片输入、`prompt_cache_key`；动态目录默认每 30 分钟刷新（不做自动付费能力探测） | Credits（`sk-sp-`） |
 | 服务端内置工具 | Responses 路可声明 `web_search`、`web_search_image`、`image_search`、`web_extractor`、`code_interpreter`（受模型能力与 `harness` 模式约束） | Credits |
 | 决策模型 | `qwen_decide` → `/compatible-mode/v1/systemone`，模型 `decision-model`；choice / score / noul，支持图片，多问题并行 | Credits |
-| 图像 | `qwen_image_generate`：文生图、参考图编辑/多图融合、框选提示、多 prompt 批量/组图、落盘、清单 | Credits（Harness 通道预留） |
+| 图像 | `qwen_image_generate`：文生图、参考图编辑/多图融合、框选提示、多 prompt 批量/组图、落盘、清单 | `auto`：纯文生图优先 Harness MCP（`TextGenerateImage` 权益余额充足时），其余/耗尽回落 Credits（`sk-sp-`） |
 | 视频 | `qwen_video_generate`：wan3.0（含 prime）、HappyHorse t2v/i2v/r2v、HappyWan；`duration` 校验为 -1 或 2–30 秒（HappyWan 官方 45 秒/24 fps 与编辑/延长专有模式本版未开放为独立参数）；异步提交、`task_id` 续查与补下载；落盘、待办账本 | 默认 Credits（Harness 需显式开启，见验证状态） |
-| TTS | `qwen_tts_synthesize`：`qwen-audio-3.0-tts-plus`，mp3/wav/pcm/opus，默认 22050 Hz；落盘 `qwen-audio/` | Credits（Harness 通道预留） |
-| ASR（非实时） | `qwen_asr_transcribe`：`qwen-audio-3.0-asr-flash`，本地工作区音频（base64，≤约 20 MiB）或 https URL，单次 ≤5 分钟；返回文本/句级信息/usage | 本地=Credits；URL 在 `auto` 下可路由 Harness（本版未接通则 Credits） |
+| TTS | `qwen_tts_synthesize`：`qwen-audio-3.0-tts-plus`，mp3/wav/pcm/opus，默认 22050 Hz；落盘 `qwen-audio/` | `auto`：WAV 且使用 MCP 音色表内音色/省略默认音色时优先 Harness MCP（`TextGenerateSpeech` 权益）；其余/耗尽回落 Credits |
+| ASR（非实时） | `qwen_asr_transcribe`：`qwen-audio-3.0-asr-flash`，本地工作区音频（base64，≤约 20 MiB）或 https URL，单次 ≤5 分钟；返回文本/句级信息/usage | 本地=Credits；公网 URL 在 `auto` 下优先 Harness MCP（`SpeechGenerateText` 权益），耗尽/不支持参数回落 Credits |
 | 媒体清单 | `qwen_media_list`（统一图像/视频/音频）；保留 `qwen_image_list` 弃用别名 | 只读本地 |
 | Harness 权益 MCP | 7 个已知服务（联网搜索增强 `EnhancedSearch`、垂类搜索 `VerticalSearch`、网页解析 `WebFetch`、代码解释器 `CodeInterpreter`、图像生成 `TextGenerateImage`、TTS `TextGenerateSpeech`、ASR `SpeechGenerateText`），按 DSH `mcpManager` 动态挂载；默认 `on-demand` | 独立计量（`sk-ws-`，仅个人版 Standard/Pro；默认 free-only） |
 | 额度与预算 | 本地账本 + 可选控制台只读查询（默认关闭）；Token Plan 权益额度展示（不查询/不展示服务自带免费额度）；预算预检与超限拦截；`free-only` 默认 | 只读/本地 |
@@ -162,7 +162,7 @@
 
 **通道约定（媒体工具）**：
 
-- `channel: auto`（默认）：仅当 Host 注入可用 Harness 适配器且策略允许时才走 Harness；当前版本未接通 Harness 媒体映射，因此 `auto` 实际走 Credits，并在结果 `billing` 中写明 `requested/available/fallback`。
+- `channel: auto`（默认）：Harness 权益 MCP 已连通、对应权益仍有余额（按本次请求单位数预检并在途预留；与内置工具/预算共用 `budget.gate`）且本次参数能被 MCP 工具承载时优先走 Harness（扣权益、不花 Credits），并在结果 `billing` 中写明 `requested/available/fallback/reason`；否则回落 Credits（`reason=harness-unavailable|harness-unsupported`）。`model: "mcp:<tool>"` 与清单 `channel: "harness"` 标明实际通道。
 - `channel: credits`：强制 Credits。`channel: harness`：强制 Harness；适配器不可用时**明确报错**，不会静默回落到 Credits 或按量。
 - 所有付费调用仅在当前会话回合由模型/用户触发；不提供后台批量或定时任务。视频/图像等失败重试遵循“付费步骤不重复提交、结果可续查”的原则。
 
@@ -246,7 +246,7 @@ pip install "websockets>=15" sounddevice certifi
 **未验证 / 未跑通**：
 
 1. 控制台真实额度查询：已分别用 OAuth 与系统级只读 AK/SK 实测成功（套餐 Credits 与 7 项权益为 gateway 真实值）；仍未在控制台逐笔核对 Harness 权益扣减行，且 OAuth 会话跨天续期未验证。
-2. Harness 权益 MCP 的**权益额度扣减**（实际余额）未在控制台核对；但 DSH 运行时挂载已验收（Pro：7/7 connected/mounted），服务与工具调用已实测；Harness MCP 返回为 JSON 字符串（含预签名 URL），权益媒体自动路由未接通。
+2. Harness 权益 MCP 的**权益额度扣减**（实际余额）未在控制台核对；但 DSH 运行时挂载已验收（Pro：7/7 connected/mounted），服务与工具调用已实测；Harness MCP 返回为 JSON 字符串（含预签名 URL）。媒体自动路由（图像/TTS/ASR 权益 MCP 优先）已接线并通过离线单测/集成测试，真实账号下经统一工具走 MCP 并核对控制台权益扣减待实机确认。
 3. 实时语音真实会话：依赖与音频设备自检已通过，但尚未进行实际麦克风/扬声器会话。
 4. 真实 DSH 会话中的插件激活、面板/徽标真实浏览器渲染与 `/qwen-*` 命令展示（历史 live 记录只覆盖隔离 profile 的 API 与页面引用；自动化测试为 DOM-free 近似）；仍属未由自动化覆盖的验收项。
 5. 模型参数细节：`prompt_cache_key`、思考档位逐档枚举、图片输入（视觉）端到端、Kimi/MiniMax/GLM-5.x 新模型（保守配置）、团队版模型；HappyWan 专有参数/45 秒/编辑延长、视频 1080P 等。
@@ -257,7 +257,7 @@ pip install "websockets>=15" sounddevice certifi
 - 仅支持本机执行主机与 DSH `0.4.x`；DSH 0.5+ 未验证。
 - 团队版无 Harness 权益，且席位/成员用量/管理无公开 API，本插件不提供团队管理；团队模型按 `plan` 过滤。
 - 本地账本不计算精确 Credits 余额，不替代控制台；没有控制台授权时，余额/权益可能显示“估算/未知”。
-- Harness 媒体通道自动路由本版未接通（`auto` 走 Credits；显式 `harness` 报错）；VideoGenerate 无免费额度、默认不挂载。
+- Harness 媒体通道自动路由已接通（图像/TTS/ASR 在权益余额存在且 MCP 连通时 `auto` 优先走 MCP；其余回落 Credits）；VideoGenerate 无免费额度、默认不挂载，视频保持 Credits。
 - 实时语音仅纯语音对话（无工具调用）、仅本机、依赖 Python 与音频设备；不自动安装依赖、不自动重连。
 - `qwen_image_list` 仅保留一个版本作为弃用别名，之后请用 `qwen_media_list`。
 - 插件不内置任何模型权重；模型与输出内容由上游服务提供，内容审核与生成质量以官方为准。

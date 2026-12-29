@@ -32,10 +32,10 @@ metadata:
 
 | 工具 | 用途 | 通道 / 计费 |
 |---|---|---|
-| `qwen_image_generate` | 文生图、参考图编辑/多图融合、框选编辑、批量 prompt / 组图；保存到工作区并登记清单 | 当前版本 `channel=auto`/`credits` 都走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用；不自动 88 折 |
-| `qwen_video_generate` | 文生/首帧/首尾帧/参考图/参考视频/参考音频/文件/链接视频；异步提交、`task_id` 续查与补下载；wan3.0 / HappyHorse / HappyWan | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
-| `qwen_tts_synthesize` | 文本→音频（TTS），返回落盘路径、字节数、格式与 usage | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
-| `qwen_asr_transcribe` | 本地工作区音频或 https URL → 转写文本/句级信息（非实时，≤5 分钟） | 当前版本统一走 Credits（Harness 媒体适配未接通）；显式 `harness` 报不可用 |
+| `qwen_image_generate` | 文生图、参考图编辑/多图融合、框选编辑、批量 prompt / 组图；保存到工作区并登记清单 | `channel=auto`（默认）：Harness 权益 MCP 已连通且图像权益余额足够时，纯文生图优先走 MCP（`TextGenerateImage`，扣权益不花 Credits，`model=mcp:<tool>`）；参考图/编辑、seed/watermark/非默认模型、余额耗尽或 MCP 未连通时回落 Credits 并在 `billing.reason` 说明；显式 `credits` 强制 Credits，显式 `harness` 不可用时报错；不自动 88 折 |
+| `qwen_video_generate` | 文生/首帧/首尾帧/参考图/参考视频/参考音频/文件/链接视频；异步提交、`task_id` 续查与补下载；wan3.0 / HappyHorse / HappyWan | 无独立 Harness 权益实例，`auto` 仍走 Credits；显式 `harness` 报不可用 |
+| `qwen_tts_synthesize` | 文本→音频（TTS），返回落盘路径、字节数、格式与 usage | `channel=auto`：输出 WAV 且音色为默认/MCP 音色表内时优先走 Harness MCP（`TextGenerateSpeech`，扣权益按字符）；显式非 WAV 格式（mp3/pcm/opus）/非 MCP 音色/模型/采样率或余额耗尽回落 Credits；显式 `harness` 不可用时报错 |
+| `qwen_asr_transcribe` | 本地工作区音频或 https URL → 转写文本/句级信息（非实时，≤5 分钟） | 本地文件=Credits；公网 https URL 在 `channel=auto` 下优先 Harness MCP（`SpeechGenerateText`，扣权益）；带 `sample_rate`/`language_hints`/`model` 或余额耗尽回落 Credits；显式 `harness` 不可用时报错 |
 | `qwen_media_list` | 统一读取图像/视频/音频产物清单（兼容旧 `qwen_image_list`/旧 manifest） | 只读本地，不消耗 Credits |
 | `qwen_image_list` | `qwen_media_list` 的**弃用别名**（保留一个版本兼容）；新调用用 `qwen_media_list` | 只读本地 |
 | `qwen_decide` | 决策模型 `decision-model`：choice / score / noul 结构化判定，支持图片输入与多个问题 | 仅 Credits（`sk-sp-`） |
@@ -45,7 +45,7 @@ metadata:
 
 工具通用约定：
 
-- 通道参数 `channel`（`auto`/`credits`/`harness`）：**当前版本未接通 Harness 媒体适配器**，`auto` 与 `credits` 实际都走 Credits；显式 `channel=harness` 会明确报不可用（不会静默改走按量）。结果里的 `billing.channel` 标明实际计费通道；以 `qwen_plan_status` 为准，不要向用户宣称“本次走了 Harness 免费额度”。
+- 通道参数 `channel`（`auto`/`credits`/`harness`）：`auto`（默认）优先走 Harness 权益 MCP——前提是 MCP 已连通、对应权益仍有余额（按本次张数/字符数预检，扣除在途预留）且本次参数能被 MCP 工具承载；否则自动回落 Credits，结果里 `billing.channel` / `billing.fallback` / `billing.reason` 标明实际计费通道与回落原因（`harness-unavailable` 或 `harness-unsupported`）。显式 `channel=harness` 不可用时明确报错（不会静默改走 Credits 或按量）；已进入 Harness 的调用失败不自动重试 Credits。要强制走 Credits 就显式传 `channel=credits`。以 `qwen_plan_status` 与返回的 `billing` 为准；权益耗尽时按 `free-only` 不会自动进入 88 折按量。
 - 每次调用结果会给出保存路径与 `usage`；交付时用 `present` 展示图片/视频/音频文件；图像可在会话内联展示。
 - 默认输出目录在工作区下（图像 `qwen-images/`、视频 `qwen-videos/`、音频 `qwen-audio/`，可用工具 `output_dir` 覆盖；相对路径相对会话目录）。清单会记录提示词（遵循 `recordPrompts` 配置）；共享工作区请提醒隐私面。
 - 异步视频：`qwen_video_generate` 可能返回「pending」状态 + `task_id`；**不要 sleep 轮询**，用同一 `task_id` 再次调用续查/补下载（提交记录在输出目录 `.pending-tasks.json`，24 小时内有效）。
