@@ -1,0 +1,92 @@
+{
+  "name": "@dsh-gis/dsh-qwen-token-plan-allin",
+  "version": "0.1.0",
+  "private": false,
+  "license": "MIT",
+  "description": "千问 Token Plan 一站式 DSH 插件：模型路由、内置工具、媒体生成、决策模型、Harness 权益 MCP 与额度面板",
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib/",
+    "src/",
+    "skill/",
+    "realtime/",
+    "locale/*.json",
+    "docs/",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "LICENSE.image-generate",
+    "LICENSE.qwen-token-plan-full",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "test:media": "node scripts/media-test.mjs",
+    "check": "node scripts/check.mjs",
+    "probe": "node scripts/probe.mjs",
+    "test:voice": "node scripts/voice-test.mjs",
+    "test:client": "node docs/client-tests/run.mjs"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "qwen",
+    "qianwen",
+    "token-plan",
+    "dashscope",
+    "wan",
+    "happyhorse",
+    "mcp",
+    "image-generation",
+    "video-generation"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/znlgis/dsh-qwen-token-plan-all-in.git"
+  },
+  "homepage": "https://github.com/znlgis/dsh-qwen-token-plan-all-in",
+  "bugs": {
+    "url": "https://github.com/znlgis/dsh-qwen-token-plan-all-in/issues"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "win32",
+        "darwin",
+        "linux"
+      ],
+      "listedByDefault": true
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "external": []
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

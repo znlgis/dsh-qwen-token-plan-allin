@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="qtpa-icon-title qtpa-icon-desc">
+  <title id="qtpa-icon-title">Qwen Token Plan All-in-One</title>
+  <desc id="qtpa-icon-desc">An original rounded tile with a Q-shaped ring, a four-point spark and stacked token cards.</desc>
+  <defs>
+    <linearGradient id="qtpa-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/>
+      <stop offset="0.55" stop-color="#3b6df6"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="qtpa-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#qtpa-bg)"/>
+  <rect x="3.75" y="3.75" width="56.5" height="56.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5"/>
+  <circle cx="30" cy="29" r="15" fill="none" stroke="url(#qtpa-ring)" stroke-width="5.5"/>
+  <path d="M39.5 38.5 49 48" fill="none" stroke="url(#qtpa-ring)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M30 16.5 33.4 24.6 41.5 28 33.4 31.4 30 39.5 26.6 31.4 18.5 28 26.6 24.6Z" fill="#ffffff"/>
+  <rect x="15" y="48.5" width="16" height="3.2" rx="1.6" fill="#ffffff" fill-opacity="0.82"/>
+  <rect x="33.5" y="48.5" width="9" height="3.2" rx="1.6" fill="#ffffff" fill-opacity="0.55"/>
+</svg>

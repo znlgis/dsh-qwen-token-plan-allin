@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+/** Run all offline tests (core + media baseline). Never reaches the network. */
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
+const media = new Set([
+  'config.test.mjs','deadline.test.mjs','errors.test.mjs','http.test.mjs','image-tool.test.mjs','ledger.test.mjs','list.test.mjs','manifest.test.mjs','media.test.mjs','offline.test.mjs','properties.test.mjs','retry.test.mjs','util.test.mjs','video-args.test.mjs','video-tool.test.mjs','workspace.test.mjs',
+  // Media-layer tests added with the TTS/ASR/channel/unified-list work.
+  'asr-tool.test.mjs','audio.test.mjs','channel.test.mjs','media-config.test.mjs','media-integration.test.mjs','media-list.test.mjs','tts-tool.test.mjs',
+])
+const all = readdirSync('test').filter((n) => n.endsWith('.test.mjs')).sort()
+const core = all.filter((n) => !media.has(n))
+let failed = 0
+const run = (files, label) => {
+  if (files.length === 0) { console.log(`${label}: no tests`); return }
+  console.log(`\n== ${label}: ${files.length} file(s) ==`)
+  try { execFileSync(process.execPath, ['--test', ...files.map((f) => 'test/' + f)], { stdio: 'inherit' }) }
+  catch { failed = 1 }
+}
+run(core, 'core')
+const mediaFiles = all.filter((n) => media.has(n))
+run(mediaFiles, 'media')
+process.exit(failed)
