@@ -1,6 +1,6 @@
 {
  "name": "@dsh-gis/dsh-qwen-token-plan-allin",
- "version": "0.3.2",
+  "version": "0.3.3",
  "private": false,
   "license": "MIT",
   "description": "千问 Token Plan 一站式 DSH 插件：模型路由、内置工具、媒体生成、决策模型、Harness 权益 MCP 与额度面板",

@@ -5,7 +5,7 @@
  * @module dsh-qwen-token-plan-allin/media-http
  */
 
-import { INPUT_IMAGE_PATTERN, INPUT_TOO_LARGE_PATTERN, KNOWN_MODELS } from './config.js'
+import { INPUT_IMAGE_PATTERN, INPUT_TOO_LARGE_PATTERN, KNOWN_MODELS, supportsNegativePrompt } from './config.js'
 import { QwenImageError, oversizeError } from './errors.js'
 import { looksLikeErrorPage, sniffMediaType, sniffVideoType } from './media.js'
 import { isAbortError, isNonBlankString, isPrivateHostLiteral } from './util.js'
@@ -91,9 +91,9 @@ export async function requestGeneration(options) {
   // Only state a multi-image count: the field's name and support differ across
   // model families, and one image is every model's default anyway.
   if (count !== undefined && count > 1) parameters.n = count
-  // Negative prompts are a qwen-image-3.0-series parameter; other models reject
-  // unknown parameters instead of ignoring them.
-  if (negativePrompt !== undefined && model.startsWith('qwen-image-3.')) parameters.negative_prompt = negativePrompt
+  // Only the qwen-image 3.0 and 2.0 series take negative_prompt as a dedicated
+  // parameter; qwen-image-3.5/2.1 and the wan models reject unknown parameters.
+  if (negativePrompt !== undefined && supportsNegativePrompt(model)) parameters.negative_prompt = negativePrompt
   if (seed !== undefined) parameters.seed = seed
   if (watermark !== undefined) parameters.watermark = watermark
   if (promptExtend !== undefined) parameters.prompt_extend = promptExtend

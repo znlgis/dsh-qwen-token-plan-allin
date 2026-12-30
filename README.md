@@ -63,6 +63,8 @@ dsh --profile qwen-allin-test --host 127.0.0.1 --port 57321 --no-open
 | `catalogRefreshMinutes` | `30` | `/models` 刷新周期；自动付费能力探测已关闭 |
 | `quotaRefreshMinutes` | `10` | 套餐 Credits 与 Harness 权益额度共用的控制台回源周期（分钟，最小 1）；两项同一 tick 刷新。旧键 `tierRefreshHours` 仍兼容（未设本项时按小时折算） |
 | `mediaTools` / `decisionTool` / `registerProvider` | `true` | 分别控制工具、决策模型、provider 注册 |
+| `defaultImageModel` | `qwen-image-3.5` | 默认图像模型（官方个人版最便宜，1K 0.08 元/张、2K 0.16 元/张）；可改为 `wan2.7-image`（0.20 元/张）或 `wan2.7-image-pro`（0.50 元/张）等。`channel=auto` 纯文生图仍优先 Harness 图像权益 MCP |
+| `defaultVideoModel` | `wan3.0-video` | 默认视频模型（与 `happywan` 并列最便宜：480P 0.3 / 720P 0.6 / 1080P 1.2 元/秒；HappyHorse 1.1 为 0.45/0.9/1.2） |
 
 > 输入栏额度徽标仅在当前会话选中的模型 provider 为 `qwen-token-plan-allin` 时显示（其他模型/未选模型时隐藏）；徽标显示「Credits 剩余 x (y%)」，点开摘要弹层会列出剩余量+百分比+进度条与全部 7 项 Token Plan 权益，并带一个「刷新额度」按钮（经控制台 OAuth 重新拉取套餐 Credits/权益；不再查询服务免费额度）。完整数据仍在插件详情页面板中。
 
@@ -84,7 +86,7 @@ dsh --profile qwen-allin-test --host 127.0.0.1 --port 57321 --no-open
 
 ```powershell
 node scripts/check.mjs           # 全部 JS 语法检查（当前 119/119）
-node scripts/test.mjs            # 核心 164（21 文件）+ 媒体 351（23 文件）= 515 项（离线，不触网）
+node scripts/test.mjs            # 核心 164（21 文件）+ 媒体 352（23 文件）= 516 项（离线，不触网）
 node docs/client-tests/run.mjs   # Web Client 15 套无 DOM 渲染/交互测试（含 i18n 一致性、脱敏/无障碍、状态竞态与额度百分比回归）
 node scripts/voice-test.mjs      # 实时语音脚本 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）
 node scripts/verify-pack.mjs     # npm pack --dry-run 校验：必需文件齐全、无本地/密钥文件混入

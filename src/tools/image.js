@@ -7,7 +7,7 @@
 
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DOWNLOAD_CEILING_MS, DOWNLOAD_FLOOR_MS, DOWNLOAD_RESERVE_MS, HARNESS_KEYS, IMAGE_BATCH_CONCURRENCY, MANIFEST_FILE, MAX_IMAGE_TIMEOUT_MS, MAX_PROMPT_CHARS, imageToolTimeoutMs } from '../config.js'
+import { DOWNLOAD_CEILING_MS, DOWNLOAD_FLOOR_MS, DOWNLOAD_RESERVE_MS, HARNESS_KEYS, IMAGE_BATCH_CONCURRENCY, MANIFEST_FILE, MAX_IMAGE_TIMEOUT_MS, MAX_PROMPT_CHARS, imageToolTimeoutMs, supportsNegativePrompt } from '../config.js'
 import { QwenImageError, abortError } from '../errors.js'
 import { billingOf, delegateHarness, parseChannel, resolveChannel } from '../channel.js'
 import { downloadImage, imageEntriesOf, requestGeneration } from '../http.js'
@@ -23,7 +23,7 @@ export function registerImageTool(ctx, config, deps = {}) {
   return ctx.tools.register({
     name: 'qwen_image_generate',
     description: 'Generate images from one prompt, or draw several different subjects in a single call '
-      + '(wan2.7-image-pro by default, plus qwen-image-3.0-pro and others), save them to the session workspace, and return their paths. '
+      + 'with ' + config.defaultModel + ' by default (other Token Plan image models such as qwen-image-3.0-pro, wan2.7-image-pro and wan2.7-image can be chosen with model), save them to the session workspace, and return their paths. '
       + 'Use prompts (up to 6 entries) for a whole set, or count to redraw one prompt. name_prefix names the files, '
       + 'and every call appends a manifest recording the prompt and parameters. Pass image_urls to edit existing images. '
       + 'Generation takes tens of seconds per image. '
@@ -63,7 +63,7 @@ export function registerImageTool(ctx, config, deps = {}) {
         },
         negative_prompt: {
           type: 'string',
-          description: 'What must not appear in the image. Only the qwen-image-3.0 series accepts this parameter; other models ignore it and the result reports a warning. At most 500 characters.',
+          description: 'What must not appear in the image. Only the qwen-image 3.0 and 2.0 series accept this parameter as a separate field; other models (including qwen-image-3.5 and wan2.7) get it folded into the prompt and the result reports a warning. At most 500 characters.',
         },
         image_urls: {
           type: 'array',
@@ -258,17 +258,15 @@ export function registerImageTool(ctx, config, deps = {}) {
         signal,
       }
 
-      // Negative prompts are a qwen-image-3.0-series parameter and the other
-      // models reject unknown parameters, so the field is dropped there; report
-      // that instead of letting the caller believe the constraint took effect.
-      // Models outside the qwen-image-3.0 series have no negative-prompt field and
-      // reject unknown parameters. Dropping the constraint silently would make the
-      // caller believe it took effect, so it is folded into the prompt text and the
-      // rewrite is reported.
+      // Only the qwen-image 3.0 and 2.0 series accept a dedicated negative_prompt
+      // field (official qwen-image API: 3.5 and 2.1 do not; wan2.7 does not either)
+      // and the other models reject unknown parameters, so the field is dropped
+      // there. Dropping the constraint silently would make the caller believe it
+      // took effect, so it is folded into the prompt text and the rewrite is reported.
       let negativeMerged = false
-      if (options.negativePrompt !== undefined && !options.model.startsWith('qwen-image-3.')) {
+      if (options.negativePrompt !== undefined && !supportsNegativePrompt(options.model)) {
         negativeMerged = true
-        warnings.push('negative_prompt was merged into the prompt for ' + options.model + ': only the qwen-image-3.0 series takes it as a separate field.')
+        warnings.push('negative_prompt was merged into the prompt for ' + options.model + ': only the qwen-image 3.0 and 2.0 series take it as a separate field.')
       }
       if (options.negativePromptWasTrimmed) {
         warnings.push('negative_prompt was cut to its first 500 characters; shorten it so the whole constraint is sent.')

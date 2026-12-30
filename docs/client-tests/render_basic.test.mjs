@@ -28,7 +28,7 @@ async function testLoadingAndOverview() {
   assert.ok(ui.includes("88 折按量"), "charge source paid");
   assert.ok(ui.includes("PAYG Key 未配置"), "warning text");
   assert.ok(!ui.includes("联调验证"), "live-verification chip must not render");
-  assert.ok(ui.includes("版本 0.3.2"));
+  assert.ok(ui.includes("版本 0.3.3"));
   assert.ok(ui.includes("sk-sp-…abcd"), "masked key shown");
   assert.ok(!ui.includes("sk-sp-abcdef"), "no plaintext key");
   assert.equal(h.callsTo("/status").length, 1);
@@ -91,7 +91,7 @@ async function testAllTabsRender() {
     ["模型目录", ["模型目录与 Provider", "刷新模型目录", "Provider ID"]],
     ["预算与策略", ["预算与策略", "Harness 计费策略", "各权益月度预算", "保存策略"]],
     ["Harness 权益", ["Harness 权益（MCP）", "EnhancedSearch", "WebFetch", "等待凭据", "自定义 MCP 服务（只读）"]],
-    ["媒体", ["媒体默认模型", "默认图像模型", "wan2.7-image-pro", "qwen-audio-3.0-tts-plus"]],
+    ["媒体", ["媒体默认模型", "默认图像模型", "qwen-image-3.5", "wan2.7-image-pro", "qwen-audio-3.0-tts-plus"]],
     ["实时语音", ["实时语音（本机助手）", "Python", "3.12.16", "websockets: 就绪", "开始实时语音"]],
     ["诊断导出", ["诊断与导出", "Node.js", "PAYG key", "PAYG Key 未配置", "sk-sp-…abcd", "复制 JSON"]],
   ];

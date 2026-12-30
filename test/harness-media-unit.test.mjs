@@ -99,7 +99,7 @@ test('harnessAvailable gates image calls on equity units and MCP-supported param
   const adapter = createHarnessMedia({ ctx, config: resolveConfig({}), mcp, budget: null })
   assert.equal(adapter.harnessAvailable('image', { prompt: 'a cat' }), true)
   assert.deepEqual(seen.at(-1), ['image_generation', 1])
-  assert.equal(adapter.harnessAvailable('image', { prompt: 'a cat', model: 'wan2.7-image-pro' }), true, 'the default model keeps MCP priority')
+  assert.equal(adapter.harnessAvailable('image', { prompt: 'a cat', model: 'qwen-image-3.5' }), true, 'the default model keeps MCP priority')
   assert.equal(adapter.harnessAvailable('image', { prompt: 'a cat', count: 3, size: '1024*1024', negative_prompt: 'blur', prompt_extend: false }), true)
   assert.deepEqual(seen.at(-1), ['image_generation', 3])
   assert.equal(adapter.harnessAvailable('image', { prompts: ['a', 'b'], count: 2 }), true)

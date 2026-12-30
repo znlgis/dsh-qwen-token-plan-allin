@@ -11,7 +11,7 @@ Returns a snapshot of everything the panel needs (all fields optional-tolerant i
 ```json
 {
   "ok": true,
-  "plugin": { "name": "@dsh-gis/dsh-qwen-token-plan-allin", "version": "0.3.2" },
+  "plugin": { "name": "@dsh-gis/dsh-qwen-token-plan-allin", "version": "0.3.3" },
   "provider": { "id": "qwen-token-plan-allin", "displayName": "千问 Token Plan 全能版", "registered": true, "models": 16, "modelsAvailable": 16, "modelsHidden": 0, "catalogSource": "builtin|live|cache", "catalogSyncedAt": "ISO|null", "catalogError": "string|null", "endpoint": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/responses", "site": "cn|intl", "siteReason": "string" },
   "models": [ { "id": "qwen4-max", "name": "Qwen-4 Max", "description": "1M · 视觉 · Responses · 全能", "enabled": true } ],
   "credentials": {
@@ -30,7 +30,7 @@ Returns a snapshot of everything the panel needs (all fields optional-tolerant i
     "paused": { "any": false, "reason": "equity|budget|none", "exhausted": [], "budgetExceeded": [], "until": "ISO|null" }
   },
   "mcp": { "enabled": true, "reason": "off|no-manager|missing-key|mounted|none-mounted|paused|plan-ineligible|team-unsupported|init-failed", "keyPresent": false, "toolLoading": "on-demand|eager", "host": "https://…", "servers": [ { "service": "EnhancedSearch", "key": "search_pro", "mounted": true, "state": "ready|connecting|failed|disabled|waiting-credentials|unknown", "toolLoading": "on-demand", "error": null } ] },
-  "media": { "enabled": true, "defaultImageModel": "wan2.7-image-pro", "defaultVideoModel": "wan3.0-video", "imageModels": ["..."], "videoModels": ["..."], "ttsModels": ["qwen-audio-3.0-tts-plus"], "asrModels": ["qwen-audio-3.0-asr-flash"] },
+  "media": { "enabled": true, "defaultImageModel": "qwen-image-3.5", "defaultVideoModel": "wan3.0-video", "imageModels": ["..."], "videoModels": ["..."], "ttsModels": ["qwen-audio-3.0-tts-plus"], "asrModels": ["qwen-audio-3.0-asr-flash"] },
   "policy": { "harnessPolicy": "free-only|allow-overage", "allowOverage": false, "budgets": { "image_generation": 50, "tts": 10000, "asr": 18000, "search_pro": 500, "vertical_search": 500, "webfetch": 5000, "code_interpreter": 500 }, "pauseCredits": false, "pauseHarness": false, "plan": "personal-pro", "consoleEnabled": false, "recordPrompts": true, "harnessEligible": true },
   "realtime": { "supported": true, "running": false, "python": "3.12.16", "deps": { "websockets": true, "sounddevice": true, "certifi": true }, "pid": null, "startedAt": null, "lastError": null },
   "diagnostics": { "checks": [ { "id": "node", "ok": true, "label": "string", "detail": "string" } ], "warnings": ["string"], "conflicts": ["string"] },

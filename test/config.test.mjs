@@ -22,6 +22,8 @@ import {
   DEFAULT_VIDEO_RESOLUTION,
   DEFAULT_VIDEO_TIMEOUT_MS,
   DEFAULT_VIDEO_WAIT_MS,
+  KNOWN_MODELS,
+  supportsNegativePrompt,
   resolveConfig,
 } from '../src/config.js'
 
@@ -53,6 +55,19 @@ test('text values are trimmed, and a blank one falls back', () => {
   assert.equal(config.baseUrl, 'https://x')
   assert.equal(config.defaultModel, DEFAULT_MODEL)
   assert.equal(config.outputDir, 'out/path')
+})
+
+test('the cheapest Token Plan image model is the default and is selectable', () => {
+  assert.equal(DEFAULT_MODEL, 'qwen-image-3.5')
+  assert.equal(KNOWN_MODELS[0], 'qwen-image-3.5')
+  assert.equal(DEFAULT_VIDEO_MODEL, 'wan3.0-video', 'wan3.0-video stays the cheapest video default')
+  // Only the qwen-image 3.0 and 2.0 series accept a dedicated negative_prompt field.
+  for (const model of ['qwen-image-3.0-pro', 'qwen-image-2.0-pro', 'qwen-image-2.0']) {
+    assert.equal(supportsNegativePrompt(model), true, model)
+  }
+  for (const model of ['qwen-image-3.5', 'qwen-image-3.0', 'qwen-image-2.1-pro', 'wan2.7-image', 'wan2.7-image-pro', '']) {
+    assert.equal(supportsNegativePrompt(model), false, model)
+  }
 })
 
 test('numeric values are floored, and a non-positive one falls back', () => {

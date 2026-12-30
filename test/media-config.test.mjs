@@ -14,6 +14,7 @@ import {
   DEFAULT_BASE_URL,
   DEFAULT_MAX_AUDIO_BYTES,
   DEFAULT_MAX_AUDIO_INPUT_BYTES,
+  DEFAULT_MODEL,
   DEFAULT_TTS_BASE_URL,
   DEFAULT_TTS_FORMAT,
   DEFAULT_TTS_MODEL,
@@ -59,10 +60,12 @@ test('model lists cover the documented image, video, TTS and ASR models', () => 
   }
   assert.equal(KNOWN_MODELS.includes('qwen-image-3.0-pro'), true)
   assert.equal(KNOWN_MODELS.includes('wan2.7-image-pro'), true)
+  assert.equal(KNOWN_MODELS.includes('qwen-image-3.5'), true)
   assert.deepEqual(KNOWN_TTS_MODELS, ['qwen-audio-3.0-tts-plus'])
   assert.deepEqual(KNOWN_ASR_MODELS, ['qwen-audio-3.0-asr-flash'])
   const config = resolveConfig({})
-  assert.equal(config.defaultModel, 'wan2.7-image-pro')
+  assert.equal(config.defaultModel, 'qwen-image-3.5')
+  assert.equal(config.defaultModel, DEFAULT_MODEL)
   assert.equal(config.defaultVideoModel, DEFAULT_VIDEO_MODEL)
   assert.equal(config.defaultTtsModel, DEFAULT_TTS_MODEL)
   assert.equal(config.defaultAsrModel, DEFAULT_ASR_MODEL)

@@ -1,6 +1,6 @@
 # Third-Party Notices / 第三方开源声明
 
-本包 `@dsh-gis/dsh-qwen-token-plan-allin`（千问 Token Plan 全能版，版本 `0.3.2`）以 **MIT** 许可发布（见根目录 [`LICENSE`](LICENSE)，Copyright (c) 2026 znlgis）。
+本包 `@dsh-gis/dsh-qwen-token-plan-allin`（千问 Token Plan 全能版，版本 `0.3.3`）以 **MIT** 许可发布（见根目录 [`LICENSE`](LICENSE)，Copyright (c) 2026 znlgis）。
 本插件是社区第三方项目，**不是**阿里云 / 千问 / DeepSeek Harness 官方产品；文中提及的模型名、产品名与商标归各自权利人所有。
 
 下面列出本包代码与知识的复用来源、许可与版权。所有上游项目均为社区第三方项目（非官方），均采用 MIT 许可；我们保留其版权与许可声明，并在此说明复用了什么、如何复用了它们。

@@ -17,7 +17,7 @@ const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 
 test('the manifest names this package, its version and the DSH 0.4 line', () => {
   assert.equal(manifest.name, '@dsh-gis/dsh-qwen-token-plan-allin')
-  assert.equal(manifest.version, '0.3.2')
+  assert.equal(manifest.version, '0.3.3')
   assert.equal(manifest.engines.dsh, '>=0.4.0-rc.1 <0.5.0-0')
   assert.equal(manifest.engines.node, '>=20.10')
   assert.equal(manifest.type, 'module')

@@ -25,7 +25,7 @@ export const DEFAULT_ASR_PATH = '/api/v1/services/aigc/multimodal-generation/gen
 
 export const DEFAULT_BASE_URL = OFFICIAL_ORIGIN + DEFAULT_IMAGE_PATH
 
-export const DEFAULT_MODEL = 'wan2.7-image-pro'
+export const DEFAULT_MODEL = 'qwen-image-3.5'
 
 export const DEFAULT_VIDEO_MODEL = 'wan3.0-video'
 
@@ -235,6 +235,7 @@ export const MAX_ASR_LANGUAGE_HINTS = 4
 
 /** Models documented for the Token Plan image endpoint (team plans add the 2.0 pair). */
 export const KNOWN_MODELS = [
+  'qwen-image-3.5',
   'qwen-image-3.0-pro',
   'qwen-image-2.0-pro',
   'qwen-image-2.0',
@@ -244,6 +245,23 @@ export const KNOWN_MODELS = [
 
 /** Image models exclusive to team plans; kept beside the shared list so docs/UI can label them. */
 export const TEAM_IMAGE_MODELS = ['qwen-image-2.0-pro', 'qwen-image-2.0']
+
+/**
+ * Image models that accept a separate `negative_prompt` request field.
+ * Official qwen-image API: 3.0 and 2.0 series accept it; 3.5 and 2.1 do not.
+ * Other models (wan2.7) have no such field either and get the constraint folded
+ * into the prompt with a warning.
+ */
+export const NEGATIVE_PROMPT_IMAGE_MODELS = Object.freeze([
+  'qwen-image-3.0-pro',
+  'qwen-image-2.0-pro',
+  'qwen-image-2.0',
+])
+
+/** Whether `model` takes `negative_prompt` as a dedicated parameter. */
+export function supportsNegativePrompt(model) {
+  return NEGATIVE_PROMPT_IMAGE_MODELS.includes(String(model ?? '').trim())
+}
 
 /** Models documented for the Token Plan TTS endpoint. */
 export const KNOWN_TTS_MODELS = ['qwen-audio-3.0-tts-plus']

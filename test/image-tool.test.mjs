@@ -106,7 +106,7 @@ test('the presentation metadata describes the call without running it', async ()
     rawInput: { prompt: 'a cat', size: '512*512' },
   })
   const fallback = tool.presentCall({ prompts: ['a', 'b'] })
-  assert.equal(fallback.title, 'Generate image (wan2.7-image-pro)')
+  assert.equal(fallback.title, 'Generate image (qwen-image-3.5)')
   assert.equal(fallback.rawInput.prompt, 'a / b')
   assert.equal(fallback.rawInput.size, '1024*1024')
   assert.equal(tool.presentCall(null).rawInput.prompt, undefined)

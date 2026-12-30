@@ -19,6 +19,8 @@
         registerProvider: true
         mediaTools: true
         decisionTool: true
+        defaultImageModel: qwen-image-3.5
+        defaultVideoModel: wan3.0-video
         catalogRefreshMinutes: 30
         quotaRefreshMinutes: 10
         consoleAuth: false

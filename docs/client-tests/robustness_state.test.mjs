@@ -88,7 +88,7 @@ async function testMediaDirtyClearsOnRevert() {
   const imageSelect = () => h.selects().find((s) => String(s.props.id || "").endsWith("-image"));
   await h.select(imageSelect(), "qwen-image-3.0-pro");
   assert.ok(h.ui().includes("有未保存的修改"), "dirty marker after change");
-  await h.select(imageSelect(), "wan2.7-image-pro");
+  await h.select(imageSelect(), "qwen-image-3.5");
   assert.ok(!h.ui().includes("有未保存的修改"), "dirty marker cleared after reverting to the server default");
   const saveBtn = h.button("保存默认模型");
   assert.equal(saveBtn.props.disabled, true, "save disabled when nothing changed");

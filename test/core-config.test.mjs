@@ -20,9 +20,11 @@ test('defaults are safe and target the official Token Plan origin', () => {
   assert.equal(c.mcpToolLoading, 'on-demand')
   assert.equal(c.plan, 'auto')
   assert.equal(c.recordPrompts, true)
-  assert.equal(c.defaultImageModel, 'wan2.7-image-pro')
+  assert.equal(c.defaultImageModel, 'qwen-image-3.5')
   assert.ok(DEFAULT_IMAGE_MODELS.includes('qwen-image-3.0-pro'))
+  assert.ok(DEFAULT_IMAGE_MODELS.includes('qwen-image-3.5'))
   assert.ok(c.videoModels.includes('happywan'))
+  assert.equal(c.defaultVideoModel, 'wan3.0-video')
   assert.equal(c.defaultTtsModel, 'qwen-audio-3.0-tts-plus')
   assert.equal(c.defaultAsrModel, 'qwen-audio-3.0-asr-flash')
   // 套餐 Credits 与 Harness 权益额度共用同一刷新周期，默认 10 分钟。
@@ -47,7 +49,7 @@ test('unknown or malformed config values fall back', () => {
   assert.equal(c.budgets.tts, 50)
   assert.equal(c.mcpToolLoading, 'on-demand')
   assert.equal(c.catalogRefreshMinutes, 30)
-  assert.equal(c.defaultImageModel, 'wan2.7-image-pro')
+  assert.equal(c.defaultImageModel, 'qwen-image-3.5')
   assert.equal(c.billingDay, 0)
 })
 

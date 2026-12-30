@@ -312,7 +312,7 @@ test("image tool", async () => {
 const imageValue = await registered.qwen_image_generate.execute({ prompt: 'a red bicycle' }, exec)
 const imageBlocks = registered.qwen_image_generate.output.render({ prompt: 'x' }, imageValue)
 const imageRequest = calls.find((call) => call.url.includes('/multimodal-generation/generation'))
-expect('image default model is wan2.7-image-pro', JSON.parse(imageRequest.init.body).model, 'wan2.7-image-pro')
+expect('image default model is qwen-image-3.5', JSON.parse(imageRequest.init.body).model, 'qwen-image-3.5')
 expect('saved file size', (await readFile(imageValue.images[0].path)).byteLength, PNG.byteLength)
 expect('result bytes is the saved file size', imageValue.images[0].bytes, PNG.byteLength)
 expect('result attachmentBytes is the normalized size', imageValue.images[0].attachmentBytes, STORED.bytes)
@@ -493,17 +493,17 @@ const manifestLines = (await readFile(join(dir, 'qwen-images', '.manifest.jsonl'
   .trim().split(String.fromCharCode(10)).map((line) => JSON.parse(line))
 const manifestHit = manifestLines.find((line) => line.file === seriesValue.images[0].path)
 expect('manifest records the prompt', manifestHit.prompt, 'a rat holding coins')
-expect('manifest records the model', manifestHit.model, 'wan2.7-image-pro')
+expect('manifest records the model', manifestHit.model, 'qwen-image-3.5')
 expect('manifest records the record kind', manifestHit.kind, 'image')
 expect('manifest path is returned', seriesValue.manifestPath, join(dir, 'qwen-images', '.manifest.jsonl'))
 })
-test("image tool: negative_prompt merges into the prompt off the 3.0 series", async () => {
-// --- image tool: negative_prompt merges into the prompt off the 3.0 series -
+test("image tool: negative_prompt merges into the prompt unless the model takes the field", async () => {
+// --- image tool: negative_prompt merges into the prompt unless the model takes the field -
 calls.length = 0
 const ignoredNegative = await registered.qwen_image_generate.execute({ prompt: 'a grey cat', negative_prompt: 'blur' }, exec)
 expect('negative_prompt is reported in warnings', Array.isArray(ignoredNegative.warnings) && ignoredNegative.warnings.some((warning) => warning.includes('negative_prompt')), true)
 const ignoredRequest = JSON.parse(String(calls.filter((call) => String(call.url).includes('/multimodal-generation')).pop().init.body))
-expect('negative_prompt is not sent to wan as a parameter', ignoredRequest.parameters.negative_prompt, undefined)
+expect('negative_prompt is not sent to qwen-image-3.5 as a parameter', ignoredRequest.parameters.negative_prompt, undefined)
 const ignoredText = ignoredRequest.input.messages[0].content.find((part) => typeof part.text === 'string')?.text ?? ''
 expect('negative_prompt is merged into the prompt with an avoid hint', ignoredText.includes('blur') && ignoredText.includes('Avoid: '), true)
 const ignoredBlocks = registered.qwen_image_generate.output.render({}, ignoredNegative)

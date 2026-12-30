@@ -1,6 +1,6 @@
 # 千问 Token Plan 全能版（`@dsh-gis/dsh-qwen-token-plan-allin`）· 插件详情
 
-> 版本：`0.3.2` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
+> 版本：`0.3.3` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
 > 本文面向使用者与管理员，说明能力、安装与凭据配置、计费边界、工具与命令、实时语音、验证状态和限制。方案与调研（历史设计存档，当前行为以本文与 README 为准）见 [`docs/PROPOSAL.md`](PROPOSAL.md) 与 [`docs/research/`](research/)。
 
 ## 一、验证状态（请先读）
@@ -15,7 +15,7 @@
 - 模型目录仍为官方文档快照 + 合理推断（部分标注 `_estimated`）；`/models` 刷新后只保留对话模型（16 个），媒体模型清单仍按配置；首次使用请以实际返回与控制台账目为准。
 - Harness 媒体自动路由（`lib/harness-media.js`，2026-12-29 接通）：图像/TTS/ASR 在 Harness 权益 MCP 已连通、对应权益按本次请求单位数仍有余额（扣除在途预留）且参数能被 MCP 承载时，`channel: auto` 优先经 MCP 执行、扣权益不花 Credits；权益耗尽/未挂载/未连通或参数无法映射（参考图/编辑、非 WAV、非 MCP 音色、本地 ASR 文件、seed/watermark/非默认模型、language_hints/sample_rate 等）回落 Credits 并在 `billing.reason` 说明（`harness-unavailable` / `harness-unsupported`）。显式 `channel=harness` 不可用时明确报错；已进入 Harness 的调用失败不自动重试 Credits。视频生成无独立权益实例，`auto` 仍走 Credits。
 - 历史记录（作者本机 2026-12-29，DSH `0.4.0-rc.1`）：已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 当时已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`。该记录不代表当前机器状态；请在已加载本插件的 DSH 会话中确认实际效果。
-- 离线验证（2026-12-30 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 119/119 文件；`node scripts/test.mjs` 核心 164 项（21 文件）+ 媒体 351 项（23 文件）= 515 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 15 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容、`quota_percentage` 官网同款剩余百分比/进度条与缺失数据降级）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 144 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
+- 离线验证（2026-12-30 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 119/119 文件；`node scripts/test.mjs` 核心 164 项（21 文件）+ 媒体 352 项（23 文件）= 516 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 15 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容、`quota_percentage` 官网同款剩余百分比/进度条与缺失数据降级）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 144 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
 
 ## 二、能做什么
 
@@ -38,7 +38,7 @@
 
 | 类别 | 当前支持的模型 | 默认 | 说明 |
 |---|---|---|---|
-| 图像 | `qwen-image-3.0-pro`、`wan2.7-image-pro`、`wan2.7-image`；团队版另有 `qwen-image-2.0-pro`、`qwen-image-2.0` | `wan2.7-image-pro` | 千问 3.0 Pro 强在文字/海报/编辑（最高 2K）；万相 2.7 Pro 支持 4K 文生图与组图；团队版 2.0 对个人版不可用。详见 `skill/references/model-cards.md` |
+| 图像 | `qwen-image-3.5`、`qwen-image-3.0-pro`、`wan2.7-image-pro`、`wan2.7-image`；团队版另有 `qwen-image-2.0-pro`、`qwen-image-2.0` | `qwen-image-3.5` | 官方原价（2026-12-30）：3.5 的 1K 输出 0.08 元/张（2K 0.16 元），为个人版最便宜；wan2.7-image 0.20 元/张；3.0 Pro 1K 0.25 / 2K 0.50 元/张（强在文字/海报/编辑）；wan2.7-image-pro 0.50 元/张（4K 文生图/组图）；团队版 2.0 对个人版不可用。可按需在面板/配置中把默认改回 `wan2.7-image-pro` 等。详见 `skill/references/model-cards.md` |
 | 视频 | `wan3.0-video`、`wan3.0-video-prime`、`happyhorse-1.1-t2v`、`happyhorse-1.1-i2v`、`happyhorse-1.1-r2v`、`happywan` | `wan3.0-video` | 2–30 秒（-1 由模型决定）、480P/720P/1080P、10 档画幅；HappyWan 的 45 秒/24 fps/编辑延长专有能力本版未开放为独立参数（详见验证状态与能力卡） |
 | TTS | `qwen-audio-3.0-tts-plus` | 同左 | 非实时；mp3/wav/pcm/opus；音色以官方音色表与工具 schema 为准 |
 | ASR（非实时） | `qwen-audio-3.0-asr-flash` | 同左 | ≤5 分钟；本地文件或 https URL |
@@ -152,7 +152,7 @@
 
 | 工具 | 关键参数（摘要，完整 schema 以工具注册为准） | 行为 / 输出 |
 |---|---|---|
-| `qwen_image_generate` | `prompt` / `prompts`(1–6)、`model`、`size`（`宽*高`，默认 `1024*1024`）、`count`(1–6，总张数≤6)、`negative_prompt`（仅 qwen-image-3.0 系列）、`image_urls` / `image_paths`(1–3)、`edit_region`、`seed`、`watermark`、`prompt_extend`、`timeout_ms`(5s–600s)、`output_dir`、`name_prefix`、`channel`(`auto`/`credits`/`harness`) | 同步生成，落盘 `qwen-images/`（可改），图片进入对话附件；返回路径/尺寸/字节/`billing`/warnings/`manifestPath` |
+| `qwen_image_generate` | `prompt` / `prompts`(1–6)、`model`（默认 `qwen-image-3.5`，可选 `qwen-image-3.0-pro`、`wan2.7-image`、`wan2.7-image-pro` 及团队版 `qwen-image-2.0-pro`/`qwen-image-2.0`）、`size`（`宽*高`，默认 `1024*1024`）、`count`(1–6，总张数≤6)、`negative_prompt`（仅 qwen-image 3.0/2.0 系列作为独立字段；3.5 与 wan2.7 折入提示词并告警）、`image_urls` / `image_paths`(1–3)、`edit_region`、`seed`、`watermark`、`prompt_extend`、`timeout_ms`(5s–600s)、`output_dir`、`name_prefix`、`channel`(`auto`/`credits`/`harness`) | 同步生成，落盘 `qwen-images/`（可改），图片进入对话附件；返回路径/尺寸/字节/`billing`/warnings/`manifestPath` |
 | `qwen_video_generate` | `prompt`、`model`（`wan3.0-video`、`wan3.0-video-prime`、`happyhorse-1.1-t2v/i2v/r2v`、`happywan`）、`resolution`(480P/720P/1080P)、`ratio`（`adaptive` 等 10 档）、`duration`（-1 或 2–30）、`audio`、`watermark`、`seed`、`prompt_extend`、`media[]`（`first_frame`/`last_frame`/`reference_image`/`reference_video`/`reference_audio`/`file`/`link`）、`task_id`、`wait_seconds`(1–1800)、`output_dir`、`channel` | 异步提交；默认等待 90s，未完成返回 `status: pending` + `task_id`；用同一 `task_id` 再调用续查/补下载（不重复提交、不重复计费）；落盘 `qwen-videos/`；待办记录 `.pending-tasks.json`（24h 内有效）。首帧与参考/file/link 的互斥组合会在本地提前拒绝 |
 | `qwen_tts_synthesize` | `text`（必填，按字符计费）、`voice`（省略用默认 `longanlingxin`；实测服务不接受省略/空 voice，返回 400 `Request voice is invalid!`；`longanhuan_v3.6` 亦实测可用）、`format`(`mp3`/`pcm`/`wav`/`opus`，默认 `mp3`)、`sample_rate`(8000–96000，默认 22050)、`model`（默认 `qwen-audio-3.0-tts-plus`）、`output_dir`、`name_prefix`、`channel` | 同步合成，流式下载到 `qwen-audio/`（默认上限 32 MiB），返回 `path`/`bytes`/`format`/`sampleRate`/`voice`/`usage`/`billing`/manifest；付费请求不自动重试 |
 | `qwen_asr_transcribe` | `audio_path`（工作区本地文件，≤20 MiB，编码为 data URL）或 `audio_url`（公网 https，禁止内嵌凭据与私网地址），二选一；`format`（缺省按扩展名推断，上游必填）、`sample_rate`、`language_hints`（≤4）、`model`（默认 `qwen-audio-3.0-asr-flash`）、`channel` | 非实时，单次 ≤5 分钟（超长由上游拒绝并报 `QWEN_ASR_AUDIO_TOO_LONG`，请切分）；返回 `text`/`sentence`/`usage`/`billing`/`source` |

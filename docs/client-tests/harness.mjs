@@ -11,7 +11,7 @@ export { findAll, findByTag, findButton, findButtonAll, findById, text, tick };
 export function baseStatus(overrides = {}) {
   const base = {
     ok: true,
-    plugin: { name: "@dsh-gis/dsh-qwen-token-plan-allin", version: "0.3.2" },
+    plugin: { name: "@dsh-gis/dsh-qwen-token-plan-allin", version: "0.3.3" },
     provider: { id: "qwen-token-plan-allin", displayName: "千问 Token Plan 全能版", registered: true, models: 20, catalogSource: "builtin", catalogSyncedAt: "2026-12-29T01:00:00.000Z", catalogError: null, endpoint: "https://token-plan.maas.qianwenaiapi.com", site: "cn", siteReason: "endpoint host" },
     credentials: {
       tokenPlan: { ref: "QWEN_TOKEN_PLAN_CN_API_KEY", configured: true, masked: "sk-sp-…abcd", source: "credential", validPrefix: true, aliasUsed: null },
@@ -33,7 +33,7 @@ export function baseStatus(overrides = {}) {
       { service: "EnhancedSearch", key: "search_pro", mounted: true, state: "ready", toolLoading: "on-demand" },
       { service: "WebFetch", key: "webfetch", mounted: false, state: "waiting-credentials", toolLoading: "on-demand" },
     ] },
-    media: { enabled: true, defaultImageModel: "wan2.7-image-pro", defaultVideoModel: "wan3.0-video", imageModels: ["wan2.7-image-pro", "qwen-image-3.0-pro"], videoModels: ["wan3.0-video"], ttsModels: ["qwen-audio-3.0-tts-plus"], asrModels: ["qwen-audio-3.0-asr-flash"] },
+    media: { enabled: true, defaultImageModel: "qwen-image-3.5", defaultVideoModel: "wan3.0-video", imageModels: ["qwen-image-3.5", "wan2.7-image-pro", "qwen-image-3.0-pro"], videoModels: ["wan3.0-video"], ttsModels: ["qwen-audio-3.0-tts-plus"], asrModels: ["qwen-audio-3.0-asr-flash"] },
     policy: { harnessPolicy: "free-only", allowOverage: false, budgets: { image_generation: 20, tts: 10000, asr: 18000, search_pro: 100, vertical_search: 100, webfetch: 1000, code_interpreter: 100 }, pauseCredits: false, pauseHarness: false },
     realtime: { supported: true, running: false, python: "3.12.16", deps: { websockets: true, sounddevice: true, certifi: true }, pid: null, startedAt: null, lastError: null },
     diagnostics: { checks: [{ id: "node", ok: true, label: "Node.js", detail: "v22" }, { id: "credentials", ok: false, label: "PAYG key", detail: "missing" }], warnings: ["PAYG Key 未配置，Harness 权益不可用"], conflicts: [] },

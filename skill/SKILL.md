@@ -62,8 +62,9 @@ metadata:
 
 意图捷径：
 
-- 文字密集/海报/图表/UI/精确编辑 → `qwen-image-3.0-pro`（最高 2K，1–3 参考图，`negative_prompt` 仅该系列支持）。
-- 4K/摄影级画质/组图/框选精修 → `wan2.7-image-pro`（4K 仅纯文生图、非组图；无 `negative_prompt`）；更快更省用 `wan2.7-image`（≤2K）。
+  - 默认/低成本日常出图 → `qwen-image-3.5`（默认；1K 0.08 元/张、2K 0.16 元/张；**无 `negative_prompt`**）；或 `wan2.7-image`（0.20 元/张，≤2K）。
+  - 文字密集/海报/图表/UI/精确编辑 → `qwen-image-3.0-pro`（最高 2K，1–3 参考图，`negative_prompt` 支持 3.0/2.0 系列）。
+  - 4K/摄影级画质/组图/框选精修 → `wan2.7-image-pro`（0.50 元/张；4K 仅纯文生图、非组图；无 `negative_prompt`）。
 - 团队版可用 `qwen-image-2.0-pro` / `qwen-image-2.0`（个人版不可用；个人版用 `qwen-image-3.0-pro` / `wan2.7-image*` 替代）。
 - >15 秒、多镜头、口型/原生音频、参考视频/文件/网页 → `wan3.0-video`（2–30 秒、480P/720P/1080P、30fps、原生音频默认开）。
 - 角色/服装/道具跨镜头一致 → `happyhorse-1.1-r2v`（1–9 参考图，`[Image n]` 指代）；单图动画化 → `happyhorse-1.1-i2v`（恰 1 首帧）；纯文本对话表演短视频 → `happyhorse-1.1-t2v`（≤15 秒）。
