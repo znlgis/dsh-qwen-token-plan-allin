@@ -1,4 +1,4 @@
-# 实施与验收状态（v0.3.0）
+# 实施与验收状态（v0.3.1）
 
 > 记录时间：2026-12-29（离线验证数字为收尾时实测；CI 以 `.github/workflows/ci.yml` 为准）。范围：按已确认方案实施 `@dsh-gis/dsh-qwen-token-plan-allin`（`qwen-token-plan-allin`），兼容 DSH `>=0.4.0-rc.1 <0.5.0-0`、Node `>=20.10`。仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>。未发布 npm；本次收尾验证未重新发送真实 Token Plan / Harness API 请求，第 3、4 节为作者本机 2026-12-29 的历史 live 记录（同日后续 OAuth/AK/SK 真实额度实测见 LIVE-PROBE-RESULTS §7–§9）。
 
@@ -6,7 +6,7 @@
 
 | 模块 | 交付 | 位置 |
 |---|---|---|
-| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.3.0`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
+| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.3.1`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
 | 零依赖 DSH 0.4 兼容层 | LlmAdapter 形状、带 `failure`/`code` 自有属性的 LlmError、retry policy、归属头、错误分类 | `lib/dsh-compat.js` |
 | 模型 provider | `qwen-token-plan-allin`；Responses + Chat 双协议、流式解析、思考档位、图片输入、prompt_cache_key、重试策略、动态目录（无自动付费探测）、套餐可见性 | `lib/app.js`、`lib/adapter.js`、`lib/catalog.js`、`lib/model-plans.js`、`lib/builtin-catalog.json` |
 | 媒体工具 | `qwen_image_generate`、`qwen_video_generate`、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`、`qwen_image_list`（弃用别名）；工作区/大小/下载/续查/manifest/安全校验；`channel=auto|credits|harness`（`auto`：图像/TTS/ASR 在权益 MCP 连通且余额足够时优先 Harness，否则回落 Credits；视频始终 Credits） | `src/`、`src/register.js`、`lib/harness-media.js` |

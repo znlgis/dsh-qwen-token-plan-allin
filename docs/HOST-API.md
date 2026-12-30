@@ -11,7 +11,7 @@ Returns a snapshot of everything the panel needs (all fields optional-tolerant i
 ```json
 {
   "ok": true,
-  "plugin": { "name": "@dsh-gis/dsh-qwen-token-plan-allin", "version": "0.3.0" },
+  "plugin": { "name": "@dsh-gis/dsh-qwen-token-plan-allin", "version": "0.3.1" },
   "provider": { "id": "qwen-token-plan-allin", "displayName": "千问 Token Plan 全能版", "registered": true, "models": 16, "modelsAvailable": 16, "modelsHidden": 0, "catalogSource": "builtin|live|cache", "catalogSyncedAt": "ISO|null", "catalogError": "string|null", "endpoint": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/responses", "site": "cn|intl", "siteReason": "string" },
   "models": [ { "id": "qwen4-max", "name": "Qwen-4 Max", "description": "1M · 视觉 · Responses · 全能", "enabled": true } ],
   "credentials": {
