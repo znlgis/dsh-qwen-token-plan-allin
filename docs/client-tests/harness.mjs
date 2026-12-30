@@ -11,7 +11,7 @@ export { findAll, findByTag, findButton, findButtonAll, findById, text, tick };
 export function baseStatus(overrides = {}) {
   const base = {
     ok: true,
-    plugin: { name: "@dsh-gis/dsh-qwen-token-plan-allin", version: "0.3.1" },
+    plugin: { name: "@dsh-gis/dsh-qwen-token-plan-allin", version: "0.3.2" },
     provider: { id: "qwen-token-plan-allin", displayName: "千问 Token Plan 全能版", registered: true, models: 20, catalogSource: "builtin", catalogSyncedAt: "2026-12-29T01:00:00.000Z", catalogError: null, endpoint: "https://token-plan.maas.qianwenaiapi.com", site: "cn", siteReason: "endpoint host" },
     credentials: {
       tokenPlan: { ref: "QWEN_TOKEN_PLAN_CN_API_KEY", configured: true, masked: "sk-sp-…abcd", source: "credential", validPrefix: true, aliasUsed: null },

@@ -20,5 +20,6 @@
         mediaTools: true
         decisionTool: true
         catalogRefreshMinutes: 30
+        quotaRefreshMinutes: 10
         consoleAuth: false
         recordPrompts: true

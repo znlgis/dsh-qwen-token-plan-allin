@@ -870,6 +870,30 @@ window.__ModuleLoader__.load({
         });
       } catch (_) { return n.toFixed(2); }
     }
+    // 百分比固定一位小数（与千问官网「剩余量 191,556.86 (95.8%)」口径一致）。
+    function fmtPercent(value, lang) {
+      if (value === null || value === undefined || value === "") return "—";
+      var n = Number(value);
+      if (!isFinite(n)) return "—";
+      try {
+        return n.toLocaleString(lang === "en" ? "en-US" : "zh-CN", {
+          minimumFractionDigits: 1, maximumFractionDigits: 1
+        });
+      } catch (_) { return n.toFixed(1); }
+    }
+    // 剩余额度百分比：按官网「剩余量 (百分比)」的口径，用 剩余 ÷ 总额 计算（0–100）。
+    // 没有有效的总额/剩余数据时返回 null，避免渲染出 NaN% / Infinity%。
+    function creditsRemainingPercent(credits) {
+      var c = obj(credits);
+      if (!isFiniteNumber(c.total) || c.total <= 0) return null;
+      if (!isFiniteNumber(c.remaining)) return null;
+      var pct = (c.remaining / c.total) * 100;
+      if (!isFinite(pct)) return null;
+      return Math.max(0, Math.min(100, pct));
+    }
+    function percentSuffix(percent, lang) {
+      return isFiniteNumber(percent) ? " (" + fmtPercent(percent, lang) + "%)" : "";
+    }
     function fmtTime(value, lang) {
       if (value === null || value === undefined || value === "") return "—";
       var d = value instanceof Date ? value : new Date(value);
@@ -1265,6 +1289,14 @@ window.__ModuleLoader__.load({
       ".qtpa-kv{margin:0;display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:5px 12px;font-size:12px}",
       ".qtpa-kv dt{color:var(--dsw-alias-label-tertiary,#6e7781)}",
       ".qtpa-kv dd{margin:0;color:var(--dsw-alias-label-primary,#1f2328);overflow-wrap:anywhere}",
+      ".qtpa-quota-remaining{font-weight:600;color:var(--dsw-alias-brand-text,#3b59e8);font-variant-numeric:tabular-nums}",
+      ".qtpa-quota-pct{font-weight:600;color:var(--dsw-alias-brand-text,#3b59e8);font-variant-numeric:tabular-nums}",
+      ".qtpa-quota-meter{width:100%;height:8px;border-radius:999px;background:var(--dsw-alias-bg-l2,rgba(120,120,140,.18));overflow:hidden}",
+      ".qtpa-quota-meter-compact{height:6px}",
+      ".qtpa-quota-meter-fill{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary,#4d6bfe);transition:width .2s ease}",
+      ".qtpa-quota-meter-warn .qtpa-quota-meter-fill{background:var(--dsw-alias-state-warn-primary,#b45309)}",
+      ".qtpa-quota-meter-danger .qtpa-quota-meter-fill{background:var(--dsw-alias-state-error-primary,#c62828)}",
+      ".qtpa-popover-meter{margin:5px 0 3px}",
       ".qtpa-label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary,#57606a);min-width:0}",
       ".qtpa-label-text{font-weight:500;color:var(--dsw-alias-label-primary,#1f2328)}",
       ".qtpa-input{width:100%;min-height:30px;padding:5px 8px;border-radius:7px;border:1px solid var(--dsw-alias-border-l2,rgba(120,120,140,.35));background:var(--dsw-alias-bg-base,#ffffff);color:var(--dsw-alias-label-primary,#1f2328);font-size:12px;line-height:1.4;font-family:inherit}",
@@ -1353,6 +1385,22 @@ window.__ModuleLoader__.load({
           H("dd", null, empty ? "—" : value)
         );
       }));
+    }
+    // 官网同款剩余额度进度条：宽度 = 剩余百分比，低余量时改用告警/危险色。
+    function QuotaMeter(props) {
+      var pct = isFiniteNumber(props.percent) ? Math.max(0, Math.min(100, props.percent)) : null;
+      if (pct === null) return null;
+      var tone = pct <= 5 ? " qtpa-quota-meter-danger" : (pct <= 15 ? " qtpa-quota-meter-warn" : "");
+      var text = fmtPercent(pct, props.lang) + "%";
+      return H("div", {
+        className: "qtpa-quota-meter" + (props.compact ? " qtpa-quota-meter-compact" : "") + tone,
+        role: "progressbar",
+        "aria-label": props.label,
+        "aria-valuemin": 0,
+        "aria-valuemax": 100,
+        "aria-valuenow": Math.round(pct * 10) / 10,
+        "aria-valuetext": text
+      }, H("span", { className: "qtpa-quota-meter-fill", style: { width: pct.toFixed(1) + "%" } }));
     }
     var SOURCE_TONES = { gateway: "success", estimated: "warn", fallback: "brand", unknown: "", credential: "success", environment: "brand", alias: "warn", none: "" };
     var SOURCE_KEYS = ["gateway", "estimated", "fallback", "unknown", "credential", "environment", "alias", "none"];
@@ -1533,10 +1581,14 @@ window.__ModuleLoader__.load({
       var tierSource = str(tier.source) || "unknown";
       var creditsUnknown = credits === null;
       var consoleOn = consoleCred.configured === true || (str(auth.mode) !== "" && str(auth.mode) !== "none");
+      var creditsPct = credits ? creditsRemainingPercent(credits) : null;
       var creditRows = credits ? [
         { key: "total", label: t("overview.creditsTotal"), value: fmtCredits(credits.total, lang) + " " + creditsUnit },
         { key: "used", label: t("overview.creditsUsed"), value: fmtCredits(credits.used, lang) },
-        { key: "remaining", label: t("overview.creditsRemaining"), value: fmtCredits(credits.remaining, lang) }
+        { key: "remaining", label: t("overview.creditsRemaining"), value: H("span", { className: "qtpa-quota-remaining" },
+            fmtCredits(credits.remaining, lang),
+            creditsPct === null ? null : H("span", { className: "qtpa-quota-pct" }, percentSuffix(creditsPct, lang))
+          ) }
       ] : [];
       var periodRows = [
         { key: "anchor", label: t("overview.periodAnchor"), value: fmtTime(usage.periodAnchor, lang) },
@@ -1567,6 +1619,9 @@ window.__ModuleLoader__.load({
           creditsUnknown
             ? H("p", { className: "qtpa-desc" }, t("overview.creditsUnknown"))
             : H(Kv, { rows: creditRows }),
+          (!creditsUnknown && creditsPct !== null)
+            ? H(QuotaMeter, { percent: creditsPct, lang: lang, label: t("overview.creditsRemaining") })
+            : null,
           H("p", { className: "qtpa-help" },
             t("overview.tierSource") + ": " + sourceLabel(t, tierSource) + " · " +
             t("overview.fetchedAt") + ": " + fmtTime(tier.fetchedAt, lang)
@@ -2850,10 +2905,11 @@ window.__ModuleLoader__.load({
       var equities = arr(usage.equities);
       // Legacy usage.serviceQuotas is ignored: only Token Plan benefit equities are shown.
       var hasCredits = credits !== null && typeof credits.remaining === "number";
+      var creditsPct = hasCredits ? creditsRemainingPercent(credits) : null;
       var label;
       if (snap.error && !hasData) label = t("badge.error");
       else if (!hasData) label = t("badge.loading");
-      else if (hasCredits) label = t("badge.creditsRemaining", { remaining: fmtCredits(credits.remaining, lang) });
+      else if (hasCredits) label = t("badge.creditsRemaining", { remaining: fmtCredits(credits.remaining, lang) }) + percentSuffix(creditsPct, lang);
       else if (str(tier.label)) label = str(tier.label);
       else label = t("badge.noData");
       var dot = snap.error ? " qtpa-badge-dot-error" : (hasData ? (str(tier.error) ? " qtpa-badge-dot-warn" : " qtpa-badge-dot-ok") : "");
@@ -2899,7 +2955,13 @@ window.__ModuleLoader__.load({
             ),
             H("div", { className: "qtpa-popover-row" },
               H("span", { className: "qtpa-popover-row-label" }, t("overview.creditsRemaining")),
-              H("span", { className: "qtpa-popover-row-value" }, credits ? (fmtCredits(credits.remaining, lang) + (str(credits.unit) ? " " + str(credits.unit) : "")) : t("common.na"))
+              H("span", { className: "qtpa-popover-row-value" }, credits ? H(FRAGMENT, null,
+                fmtCredits(credits.remaining, lang) + (str(credits.unit) ? " " + str(credits.unit) : ""),
+                creditsPct === null ? null : H("span", { className: "qtpa-quota-pct" }, percentSuffix(creditsPct, lang))
+              ) : t("common.na"))
+            ),
+            creditsPct === null ? null : H("div", { className: "qtpa-popover-meter" },
+              H(QuotaMeter, { percent: creditsPct, lang: lang, label: t("overview.creditsRemaining"), compact: true })
             ),
             credits && isFiniteNumber(credits.used) ? H("div", { className: "qtpa-popover-row" },
               H("span", { className: "qtpa-popover-row-label" }, t("overview.creditsUsed")),

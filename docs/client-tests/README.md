@@ -7,7 +7,7 @@ Run from the package root:
 
 ```powershell
 node --check client.js
-node docs/client-tests/run.mjs   # runs all 14 suites below
+node docs/client-tests/run.mjs   # runs all 15 suites below
 ```
 
 Suites:
@@ -36,6 +36,7 @@ Suites:
 - `budget_pause_status.test.mjs` — policy tab per-benefit budget usage/exhausted state,
   overview `budget`/`paused` charge labels, Harness paused reason + English budget copy.
 - `credits_precision.test.mjs` — overview, badge and popover render Credits with two decimals.
+- `quota_percentage.test.mjs` — console-style remaining percentage (remaining ÷ total, one decimal) and progress bar on the overview, badge and popover, low/exhausted quota tone thresholds, and graceful degradation when Credits data is missing/invalid.
 - `models_visibility.test.mjs` — per-model switches, reset / bulk disable, error handling,
   English copy and overview visible/total counts.
 - `i18n_parity.test.mjs` — static audit: `COPY` in `client.js` exactly matches

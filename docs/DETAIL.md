@@ -1,6 +1,6 @@
 # 千问 Token Plan 全能版（`@dsh-gis/dsh-qwen-token-plan-allin`）· 插件详情
 
-> 版本：`0.3.1` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
+> 版本：`0.3.2` · 兼容 DSH `>=0.4.0-rc.1 <0.5.0-0` · 许可：MIT（第三方社区插件，非千问/阿里云/DSH 官方产品）
 > 本文面向使用者与管理员，说明能力、安装与凭据配置、计费边界、工具与命令、实时语音、验证状态和限制。方案与调研（历史设计存档，当前行为以本文与 README 为准）见 [`docs/PROPOSAL.md`](PROPOSAL.md) 与 [`docs/research/`](research/)。
 
 ## 一、验证状态（请先读）
@@ -15,7 +15,7 @@
 - 模型目录仍为官方文档快照 + 合理推断（部分标注 `_estimated`）；`/models` 刷新后只保留对话模型（16 个），媒体模型清单仍按配置；首次使用请以实际返回与控制台账目为准。
 - Harness 媒体自动路由（`lib/harness-media.js`，2026-12-29 接通）：图像/TTS/ASR 在 Harness 权益 MCP 已连通、对应权益按本次请求单位数仍有余额（扣除在途预留）且参数能被 MCP 承载时，`channel: auto` 优先经 MCP 执行、扣权益不花 Credits；权益耗尽/未挂载/未连通或参数无法映射（参考图/编辑、非 WAV、非 MCP 音色、本地 ASR 文件、seed/watermark/非默认模型、language_hints/sample_rate 等）回落 Credits 并在 `billing.reason` 说明（`harness-unavailable` / `harness-unsupported`）。显式 `channel=harness` 不可用时明确报错；已进入 Harness 的调用失败不自动重试 Credits。视频生成无独立权益实例，`auto` 仍走 Credits。
 - 历史记录（作者本机 2026-12-29，DSH `0.4.0-rc.1`）：已在临时 `DSH_HOME` 的隔离 profile 用 `dsh plugin add link:<本地包>` 安装并启动 Web：日志无插件激活错误；`GET /qwen-token-plan-allin/status` 均 200，响应无密钥泄露；非法前缀凭据 400 拒绝。**桌面正式 profile** 当时已通过插件管理器安装（`package.json` 依赖 + bundle 项 + patch 覆盖行 `plan: personal-pro`、`consoleAuth: false`、`harnessPolicy: free-only`，原 patch 备份为 `cordis.patch.yml.bak-qwen-allin`），安装返回 `restart-required`。该记录不代表当前机器状态；请在已加载本插件的 DSH 会话中确认实际效果。
-- 离线验证（2026-12-30 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 115/115 文件；`node scripts/test.mjs` 核心 155 项（18 文件）+ 媒体 351 项（23 文件）= 506 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 14 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 140 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
+- 离线验证（2026-12-30 收尾时实测，Node 26 / Windows；CI 覆盖 Node 20.10.0 下限及 ubuntu/windows/macos，见 `.github/workflows/ci.yml`）：`node scripts/check.mjs` 语法 119/119 文件；`node scripts/test.mjs` 核心 164 项（21 文件）+ 媒体 351 项（23 文件）= 515 项全部通过，不触网、不需 Key；`node docs/client-tests/run.mjs` 15 套 Web Client 测试全部通过（含 `i18n_parity` COPY↔locale 一致性、`a11y_redaction` 脱敏/无障碍、`robustness_state` 竞态/重复点击/真实 status 字段兼容、`quota_percentage` 官网同款剩余百分比/进度条与缺失数据降级）；`node scripts/voice-test.mjs` 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）；`node scripts/verify-pack.mjs` 144 files ok。本地可执行 `npm run ci` 一次跑完离线门禁；CI job 超时 35 分钟以覆盖 macOS Intel 排队等待。
 
 ## 二、能做什么
 
@@ -77,9 +77,10 @@
 | `harnessPolicy` | `free-only` | `free-only` = Token Plan 权益额度耗尽即停；`allow-overage` = 允许 88 折按量超额（需配预算并知悉现金账单风险） |
 | `allowOverage` | `false` | 显式开启超额按量（与 `harnessPolicy` 联动的保护开关） |
 | `consoleAuth` | `false` | 开启后可用控制台 OAuth 2.0 PKCE 或只读 AK/SK 查询真实额度（非公开接口，失败自动降级） |
+| `quotaRefreshMinutes` | `10` | 套餐 Credits 与 Token Plan 权益额度共用的控制台自动刷新周期（分钟，最小 1）。两者同源同鉴权并在面板并排展示，合并为同一个定时器同一 tick 刷新；旧键 `tierRefreshHours` 在未配置本项时按小时折算兼容 |
 | `configEditor`（面板保存） | — | 面板保存可编辑字段后会提示“可能重载插件行”；部分字段保存后需稍等刷新 |
 
-`plan`、`harnessPolicy`、`allowOverage`、`mcpEquity`、`registerProvider`、`budgets`、`pauseCredits`、`pauseHarness`、`mcpToolLoading`、`consoleAuth`、`catalogRefreshMinutes`、`mediaTools`、`decisionTool`、`recordPrompts`、`legacyAliases`、`proxy`、`endpoint`、`billingDay`、默认媒体模型、`mcpHost` 等可在面板/配置中调整（完整字段与白名单见 `lib/config.js` 的 `resolveConfig` 与 `EDITABLE_CONFIG_KEYS`）。
+`plan`、`harnessPolicy`、`allowOverage`、`mcpEquity`、`registerProvider`、`budgets`、`pauseCredits`、`pauseHarness`、`mcpToolLoading`、`consoleAuth`、`catalogRefreshMinutes`、`quotaRefreshMinutes`、`mediaTools`、`decisionTool`、`recordPrompts`、`legacyAliases`、`proxy`、`endpoint`、`billingDay`、默认媒体模型、`mcpHost` 等可在面板/配置中调整（完整字段与白名单见 `lib/config.js` 的 `resolveConfig` 与 `EDITABLE_CONFIG_KEYS`）。
 
 ## 四、凭据配置（Key 不要贴聊天、不要写进配置文件）
 
@@ -141,8 +142,8 @@
 ### 额度数据来源与诚实标注
 
 - **本地账本**（始终可用）：`HarnessBudget` 记录本周期调用次数与各权益单位数（张/字符/秒/次），不伪造“精确 Credits 余额”。
-- **控制台真实数据**（可选增强，`consoleAuth: false` 默认关闭）：通过阿里云 OAuth 2.0 PKCE 或只读 AK/SK 调控制台 CLI 网关（非公开接口，可能变更/失效），拉取套餐 Credits 与 Token Plan 权益额度（不查询服务免费额度）；失败只降级，不影响核心功能；面板/命令会标注来源（`gateway`=控制台真实、`estimated`=本地估算、`fallback`=内置/配置兜底）与时间。
-- **Credits 口径与精度（2026-12-29 修正）**：网关 `usage` 同时返回 `per1MonthPercentage`（0–1 的比例，如 `0.01055481227` = 1.0555%）与精确字段 `per1MonthUsedCredits`（可到 6 位小数，如 `2110.962454`）/ `per1MonthTotalCredits`（当前周期有效总额度）。插件直接采用精确字段：概览、输入栏徽标、摘要弹层、`/qwen-status` 与 `qwen_plan_status` 的 Credits 一律保留**两位小数**（与千问后台一致，如已用 `2,110.96`、剩余 `197,889.04`），百分比按 `已用 ÷ 总额` 计算并保留 4 位小数（不参与显示，供状态/兼容用途）；`remaining = round2(已用) 与 total 相减`，保证显示上 `已用 + 剩余 = 总额`。账本内部保存 6 位小数的 `totalCredits/usedCredits` 与 `promoUsedCredits/promoTotalCredits`（加油包/赠送额度仅在非 0 时单独带出为 `tier.credits.promoTotal/promoUsed`，不混入套餐 `total`）；旧账本无精确字段时回退到百分比估算，下一次刷新即被精确值覆盖。此前版本把百分比四舍五入到 0.1% 再反推整数 Credits（20 万额度下每约 2,000 Credits 才变化 1 格），因此既与后台两位小数不一致，也让刷新后的小幅用量变化“看起来没变”。
+- **控制台真实数据**（可选增强，`consoleAuth: false` 默认关闭）：通过阿里云 OAuth 2.0 PKCE 或只读 AK/SK 调控制台 CLI 网关（非公开接口，可能变更/失效），拉取套餐 Credits 与 Token Plan 权益额度（不查询服务免费额度）；失败只降级，不影响核心功能；面板/命令会标注来源（`gateway`=控制台真实、`estimated`=本地估算、`fallback`=内置/配置兜底）与时间。**自动刷新**：套餐 Credits 与 7 项权益共用同一个定时器与同一周期 `quotaRefreshMinutes`（默认 **10 分钟**，最小 1；旧 `tierRefreshHours` 未设新键时按小时折算），同一 tick 一起回源；面板/徽标每 20 秒轮询的是内存快照，不触发回源。权益官方余额的新鲜度窗口 = `max(15, ceil(周期 × 1.5))` 分钟（默认 15 分钟），超窗未回源时未耗尽项退回本地估算；`GET /status` 的 `usage.equitiesFresh` / `usage.equityFreshMinutes` 暴露该窗口与当前是否新鲜。单次刷新失败仅记录错误并保留上次真实快照（`tier.credits` 不被清空），下个周期自动重试；若仅 `usage` 被拒而 `quota-config` 仍可用（partial），会保留上一次网关快照的精确已用/剩余 Credits，不覆盖成估算值。
+- **Credits 口径与精度（2026-12-29 修正，2026-12-30 补充官网同款百分比）**：网关 `usage` 同时返回 `per1MonthPercentage`（0–1 的比例，如 `0.01055481227` = 1.0555%）与精确字段 `per1MonthUsedCredits`（可到 6 位小数，如 `2110.962454`）/ `per1MonthTotalCredits`（当前周期有效总额度）。插件直接采用精确字段：概览、输入栏徽标、摘要弹层、`/qwen-status` 与 `qwen_plan_status` 的 Credits 一律保留**两位小数**（与千问后台一致，如已用 `2,110.96`、剩余 `197,889.04`）；状态里的 `percentage` 仍按 `已用 ÷ 总额` 计算并保留 4 位小数（供状态/兼容用途）。界面另按官网「剩余量 (百分比)」口径显示**剩余百分比** = `剩余 ÷ 总额`（0–100，限制在 0–100 区间），固定 1 位小数：概览「剩余」行显示 `197,889.04 (98.9%)` 并带进度条；输入栏徽标显示 `Credits 剩余 197,889.04 (98.9%)`；摘要弹层显示同一百分比、紧凑进度条及重置时间；`/qwen-status` 显示 `剩余 197,889.04 (98.9%) / 200,000.00`。进度条宽度 = 剩余百分比（≤15% 警告色、≤5% 危险色），无有效总额/剩余（null、0、负数、非数值）时不显示百分比和进度条，不出现 `NaN%`。`remaining = round2(已用) 与 total 相减`，保证显示上 `已用 + 剩余 = 总额`。账本内部保存 6 位小数的 `totalCredits/usedCredits` 与 `promoUsedCredits/promoTotalCredits`（加油包/赠送额度仅在非 0 时单独带出为 `tier.credits.promoTotal/promoUsed`，不混入套餐 `total`）；旧账本无精确字段时回退到百分比估算，下一次刷新即被精确值覆盖。此前版本把百分比四舍五入到 0.1% 再反推整数 Credits（20 万额度下每约 2,000 Credits 才变化 1 格），因此既与后台两位小数不一致，也让刷新后的小幅用量变化“看起来没变”。
 - 计费真源是千问/百炼控制台；本插件的数字、本地清单与 `usage` 仅作核对与防超额提示。
 - Credits 无逐模型单价，本地不做精确余额硬上限；可设“本周期最多调用 N 次”的软/硬计数；Credits 用尽由上游 `429 insufficient_quota` 阻断，插件对该错误**停止并提示**，不重试、不转按量。
 - 本地账本与目录缓存在 `$DSH_HOME/qwen-token-plan-allin/`（默认 `~/.dsh/qwen-token-plan-allin/`；待办任务账本在输出目录的 `.pending-tasks.json`）。多实例/热重载按合并策略处理；损坏文件会留证并尝试恢复。
@@ -219,14 +220,14 @@ pip install "websockets>=15" sounddevice certifi
 ## 十一、控制面板与界面
 
 - **插件详情页完整面板**（`plugins.bundle.config`，key=包名）：8 个页签——概览、凭据、模型目录、预算与策略、Harness 权益、媒体、实时语音、诊断导出。
-  - 概览：套餐/额度来源与时间、Credits 概览、Token Plan 权益额度、凭据状态、警告与冲突。
+  - 概览：套餐/额度来源与时间、Credits 概览（总额度/已用/剩余，剩余行带官网同款百分比与进度条）、Token Plan 权益额度、凭据状态、警告与冲突。
   - 凭据：Token Plan Key、PAYG Key、控制台 OAuth/AK-SK 的保存/移除/登录/退出（只显示掩码，不显示明文）。
   - 模型目录：Provider 状态、模型数（可见/总数）/来源/同步时间、刷新按钮、默认模型；下方「模型选择列表」逐模型开关（全部启用/全部关闭），用于把不需要的模型从 DSH 模型选择列表中隐藏。
   - 预算与策略：`plan`、`harnessPolicy`/`allowOverage`、各权益预算、`pauseCredits`/`pauseHarness`、`recordPrompts`、`consoleAuth` 等；保存后可能重载插件行并轮询状态。
   - Harness 权益：总开关/原因、服务列表与状态、工具加载模式、自定义 MCP 只读展示。
   - 媒体：默认图像/视频/TTS/ASR 模型、目录；实时语音：环境支持/Python/依赖/PID/启动时间/最近错误/提示 + 开始/停止按钮。
   - 诊断导出：只读展示与复制当前状态 JSON（不含密钥），供排障。
-- **输入栏轻量徽标**（`conversation.input.right`，不可用时回落 `conversation.input.left`/`dock`）：显示凭据/额度状态摘要，点击打开摘要弹层或跳转面板；不阻塞对话。
+- **输入栏轻量徽标**（`conversation.input.right`，不可用时回落 `conversation.input.left`/`dock`）：显示「Credits 剩余 x (y%)」额度摘要，点击打开摘要弹层（剩余量+百分比+紧凑进度条、已用、来源、重置时间、7 项权益）或跳转面板；不阻塞对话。
 - 界面使用 DSH 主题 token（`--dsw-alias-*`）与自绘控件，中英文文案；对话式摘要仅展示状态，不含密钥。
 - 面板只调用本插件同源前缀路由 `/qwen-token-plan-allin/*`（`GET /status`、`POST /refresh`、`/credentials`、`/login`、`/login/cancel`、`/logout`、`/config`、`/voice/start`、`/voice/stop`、`/voice/status`），全部经宿主鉴权；浏览器拿不到明文 Key。
 - 客户端兼容与安全（2026-12-29 加固）：`COPY` 与 `locale/zh.json`、`locale/en.json` 逐键/逐值一致（由 `i18n_parity` 套件守护）；诊断导出与只读自定义 MCP 列表会屏蔽敏感字段名（`value`/`secret`/`token`/`accessToken`/`clientSecret`/`cookie`/`privateKey` 等）以及 URL 查询参数中的密钥（`key`/`api_key`/`token`/`access_token`/`accessKeySecret` 等）；`mcp.reason` 覆盖真实 Host 值（`missing-key`/`mounted`/`none-mounted`/`plan-ineligible`/`team-unsupported`/`init-failed` 等）并兼容旧 `ok`/`no-key`；旧载荷中的 `dev.liveVerified`/`dev.testedLive`、`usage.serviceQuotas` 与 `service` 计费来源会被静默忽略（旧版“尚未使用真实 Key 完成联调验证 / 尚未做真实 Key 联调验证”两处提示已移除，因为 Host 曾把 `liveVerified` 硬编码为 `false`，提示恒真且无法反映真实联调状态）；`credentials.console.enabled`/`policy.consoleEnabled` 为 `false` 时直接禁用 OAuth 登录并显示“未启用”，登录链接仅接受 `http(s)` 协议；同一 tick 的停止/重启会重新拉取状态，重复点击只发一次请求。

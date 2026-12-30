@@ -1,4 +1,4 @@
-# 实施与验收状态（v0.3.1）
+# 实施与验收状态（v0.3.2）
 
 > 记录时间：2026-12-29（离线验证数字为收尾时实测；CI 以 `.github/workflows/ci.yml` 为准）。范围：按已确认方案实施 `@dsh-gis/dsh-qwen-token-plan-allin`（`qwen-token-plan-allin`），兼容 DSH `>=0.4.0-rc.1 <0.5.0-0`、Node `>=20.10`。仓库：<https://github.com/znlgis/dsh-qwen-token-plan-allin>。未发布 npm；本次收尾验证未重新发送真实 Token Plan / Harness API 请求，第 3、4 节为作者本机 2026-12-29 的历史 live 记录（同日后续 OAuth/AK/SK 真实额度实测见 LIVE-PROBE-RESULTS §7–§9）。
 
@@ -6,7 +6,7 @@
 
 | 模块 | 交付 | 位置 |
 |---|---|---|
-| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.3.1`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
+| 包骨架 / bundle | `@dsh-gis/dsh-qwen-token-plan-allin@0.3.2`，`engines.dsh >=0.4.0-rc.1 <0.5.0-0`，bundle patch、client 声明、locale、icon、files 白名单 | `package.json`、`cordis.patch.yml`、`index.js` |
 | 零依赖 DSH 0.4 兼容层 | LlmAdapter 形状、带 `failure`/`code` 自有属性的 LlmError、retry policy、归属头、错误分类 | `lib/dsh-compat.js` |
 | 模型 provider | `qwen-token-plan-allin`；Responses + Chat 双协议、流式解析、思考档位、图片输入、prompt_cache_key、重试策略、动态目录（无自动付费探测）、套餐可见性 | `lib/app.js`、`lib/adapter.js`、`lib/catalog.js`、`lib/model-plans.js`、`lib/builtin-catalog.json` |
 | 媒体工具 | `qwen_image_generate`、`qwen_video_generate`、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`、`qwen_image_list`（弃用别名）；工作区/大小/下载/续查/manifest/安全校验；`channel=auto|credits|harness`（`auto`：图像/TTS/ASR 在权益 MCP 连通且余额足够时优先 Harness，否则回落 Credits；视频始终 Credits） | `src/`、`src/register.js`、`lib/harness-media.js` |
@@ -22,11 +22,11 @@
 
 | 检查 | 结果 |
 |---|---|
-| `node scripts/check.mjs` | 115/115 文件语法通过 |
-| `node scripts/test.mjs` | 核心 155/155 + 媒体 351/351 = 506 项全部通过；不触网、不需 Key |
-| `node docs/client-tests/run.mjs` | 14/14 套件通过（原有 11 套 + `i18n_parity`、`a11y_redaction`、`robustness_state`：COPY↔locale 一致性、脱敏/无障碍、状态竞态与重复点击回归） |
+| `node scripts/check.mjs` | 119/119 文件语法通过 |
+| `node scripts/test.mjs` | 核心 164/164 + 媒体 351/351 = 515 项全部通过；不触网、不需 Key |
+| `node docs/client-tests/run.mjs` | 15/15 套件通过（原有 11 套 + `i18n_parity`、`a11y_redaction`、`robustness_state`、`quota_percentage`：COPY↔locale 一致性、脱敏/无障碍、状态竞态与重复点击回归、官网同款剩余百分比与进度条） |
 | `node scripts/voice-test.mjs` | 21 passed / 0 failed / 1 skipped（依赖已齐全时跳过缺依赖用例；静态、`py_compile`、参数/环境行为；不联网、不打开音频设备） |
-| `node scripts/verify-pack.mjs` | `pack: 140 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
+| `node scripts/verify-pack.mjs` | `pack: 144 files ok`（`npm pack --dry-run` 校验；含 `client.js`、`realtime/`、`skill/`、`docs/`、`locale`、`icon.svg`、许可与声明，且无本地/密钥文件） |
 | GitHub Actions CI | `.github/workflows/ci.yml`：ubuntu（Node 20.10.0 下限 + 20/22/24）、windows-latest / macos-15-intel（Node 22；macOS 固定 Intel 镜像以规避 arm64 托管 runner 容量不足导致的排队取消）；步骤为 `npm run check` → `npm test` → `npm run test:client` → `node scripts/voice-test.mjs --require-python` → `npm run pack:verify`。本地可用 `npm run ci` 一次跑完离线门禁 |
 | 隔离 profile 装载 | 临时 `DSH_HOME` 下 `qwen-allin-test` profile（`dsh plugin add link:...`，起 web `127.0.0.1`）：日志无插件激活错误；带启动 token 的会话 `GET /qwen-token-plan-allin/status` → 200，`provider.registered=true`、`models=25`、`mcp.enabled=false`、`policy=free-only`、`media.enabled=true`、`realtime.supported=true`（Python 3.12.16）；无密钥泄露 |
 | 隔离 profile API 行为 | `POST /credentials` 非法前缀（`sk-ws-` 填入 Token Plan 槽位）→ 400 `WRONG_KEY_TYPE` 且不写入；无 Key 时 `POST /refresh {scope:"models"}` → 200 并报告 `models` 失败、`missing-credential`；页面已引用 `@dsh-gis/dsh-qwen-token-plan-allin/client.js` |

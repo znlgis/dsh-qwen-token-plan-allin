@@ -16,7 +16,7 @@
 - **媒体工具（Harness 权益 MCP 优先，`sk-sp-` 的 Credits 兜底）**：`qwen_image_generate`、`qwen_video_generate`（含 HappyHorse/HappyWan 参数、续查、下载上限、工作区约束）、`qwen_tts_synthesize`、`qwen_asr_transcribe`、`qwen_media_list`（保留 `qwen_image_list` 弃用别名）。工具带 `channel: auto|credits|harness`：`auto`（默认）在 Harness 权益 MCP 已连通且对应权益**还有余额**（按本次请求张数/字符数预检，扣除在途预留）时优先走 MCP 扣权益、不花 Credits——图像走 `TextGenerateImage`（纯文生图，支持 prompt/size/n/negative_prompt/prompt_extend），TTS 走 `TextGenerateSpeech`（输出 WAV，支持 text 与 MCP 音色表），ASR 走 `SpeechGenerateText`（仅公网音频 URL）；参考图/编辑、非 WAV 格式/非 MCP 音色、本地音频文件、带 seed/watermark/非默认模型等 MCP 无法承载的参数，以及权益耗尽/未挂载/未连通时，`auto` 回落 Credits 并在结果 `billing.reason` 说明原因；显式 `channel=credits` 强制 Credits，显式 `channel=harness` 不可用时明确报错（不静默改走 Credits/按量）。已进入 Harness 的调用失败只上抛错误、不自动重试 Credits（避免同一请求双扣费）。视频生成没有独立权益实例，`auto` 仍走 Credits。
 - **决策模型**：`qwen_decide` 调用官方 `/compatible-mode/v1/systemone`（`decision-model`），支持 choice / score / noul 与图片输入，按 Credits 计费。
 - **Harness 权益 MCP**：使用按量付费 Key（`sk-ws-` / 早期 `sk-`）经 `ctx.mcpManager.register` 动态挂载 7 个已知 One Key MCP 服务（搜索增强、垂类搜索、网页抓取、代码解释器、图像生成、TTS、ASR）；默认 `on-demand` 工具加载；按权益额度与开关自动挂/摘。**默认不启用**：仅当你在面板显式选择 `personal-standard`/`personal-pro`，或显式开启 `allow-overage`（88 折按量超额）时才可能挂载；团队版与未知套餐（`auto`）不会启用。
-- **Credits 精度**：控制台 Gateway 的 `per1MonthUsedCredits` / `per1MonthTotalCredits` 精确到 6 位小数，插件据此计算并在面板/徽标/摘要/命令中按千问后台口径保留两位小数（不再由四舍五入到 0.1% 的百分比反推整数，解决了“刷新后额度不变、与后台不一致”的问题）。
+- **Credits 精度与百分比**：控制台 Gateway 的 `per1MonthUsedCredits` / `per1MonthTotalCredits` 精确到 6 位小数，插件据此计算并在面板/徽标/摘要/命令中按千问后台口径保留两位小数（不再由四舍五入到 0.1% 的百分比反推整数，解决了“刷新后额度不变、与后台不一致”的问题）。官网同款剩余百分比 = `剩余 ÷ 总额`，固定 1 位小数（如 `剩余 197,889.04 (98.9%)`），在概览「套餐与 Credits」、输入栏徽标、摘要弹层和 `/qwen-status` 中与剩余量并列显示；概览与摘要弹层另带进度条（剩余 ≤15% 转警告色、≤5% 转危险色，无有效总额时不渲染百分比/进度条）。
 - **额度与预算**：`HarnessBudget` 本地账本 + 可选控制台只读查询（`consoleAuth: false` 默认关闭；打开后可用阿里云 OAuth 2.0 PKCE 或只读 AK/SK 拉取真实套餐 Credits 与 Token Plan 权益额度）。本插件不查询也不管理「服务自带免费额度」（第一层）；刷新不会请求 `freetier/ListBailianFreetier` / `DescribeFqInstance`，也不会因此报「服务免费额度」失败。默认 `harnessPolicy=free-only`：Token Plan 权益额度耗尽即拦截，不自动进入 88 折按量；开启 `allow-overage` 才放行超额（仍受各权益月度预算上限约束）。`pauseCredits` / `pauseHarness` 可本地暂停 Credits 或 Harness 权益通道（不发请求、不扣费）；`budgets` 按权益设置月度上限（默认随套餐取权益额度），用量达上限即停止对应通道（内置工具不再声明、权益 MCP 被摘除、调用前拦截；媒体工具的 Harness 权益 MCP 通道与内置工具共用同一 gate，按本次请求单位数预检，预算/权益不足即回落到 Credits 或拒绝）。Credits 精确余额以控制台为准，本插件只记录调用次数。
 - **面板与命令**：插件详情页（`plugins.bundle.config`）完整面板 + 输入栏轻量徽标；`/qwen-status`、`/qwen-doctor`、`/qwen-models`、`/qwen-usage`、`/qwen-voice`、`/qwen-image`、`/qwen-video`、`/qwen-tts`、`/qwen-asr`、`/qwen-media` 命令；内置 Skill `qwen-token-plan-media`（选型、提示词、成本门槛知识）。
 - **实时语音**：`/qwen-voice` 或面板启动本机 Python 助手（官方 WebSocket 协议、16k 输入/24k 输出、server VAD、转写），Key 经环境变量注入子进程，不进浏览器；缺 Python 依赖时只提示 `pip install`，不自动安装。
@@ -61,9 +61,12 @@ dsh --profile qwen-allin-test --host 127.0.0.1 --port 57321 --no-open
 | `mcpEquity` | `auto` | 已知服务开关；`off` 关闭 |
 | `consoleAuth` | `false` | 是否启用控制台额度查询（OAuth/PKCE 或只读 AK/SK） |
 | `catalogRefreshMinutes` | `30` | `/models` 刷新周期；自动付费能力探测已关闭 |
+| `quotaRefreshMinutes` | `10` | 套餐 Credits 与 Harness 权益额度共用的控制台回源周期（分钟，最小 1）；两项同一 tick 刷新。旧键 `tierRefreshHours` 仍兼容（未设本项时按小时折算） |
 | `mediaTools` / `decisionTool` / `registerProvider` | `true` | 分别控制工具、决策模型、provider 注册 |
 
-> 输入栏额度徽标仅在当前会话选中的模型 provider 为 `qwen-token-plan-allin` 时显示（其他模型/未选模型时隐藏）；点开摘要弹层会列出全部 7 项 Token Plan 权益，并带一个「刷新额度」按钮（经控制台 OAuth 重新拉取套餐 Credits/权益；不再查询服务免费额度）。完整数据仍在插件详情页面板中。
+> 输入栏额度徽标仅在当前会话选中的模型 provider 为 `qwen-token-plan-allin` 时显示（其他模型/未选模型时隐藏）；徽标显示「Credits 剩余 x (y%)」，点开摘要弹层会列出剩余量+百分比+进度条与全部 7 项 Token Plan 权益，并带一个「刷新额度」按钮（经控制台 OAuth 重新拉取套餐 Credits/权益；不再查询服务免费额度）。完整数据仍在插件详情页面板中。
+
+> 自动刷新：开启 `consoleAuth` 后，套餐 Credits 与 7 项 Harness 权益额度共用同一个定时器，每 `quotaRefreshMinutes`（默认 10 分钟）一起向控制台回源；面板/徽标每 20 秒读取的是内存快照（不回源）。权益官方余额的新鲜度窗口 = 刷新周期 × 1.5（默认 15 分钟），超窗未回源时未耗尽项退回本地估算；额度查询只读、不消耗 Credits，失败保留上次真实数据并提示，下个周期重试。
 
 ## 验证状态与已知限制
 
@@ -80,9 +83,9 @@ dsh --profile qwen-allin-test --host 127.0.0.1 --port 57321 --no-open
 ## 开发
 
 ```powershell
-node scripts/check.mjs           # 全部 JS 语法检查（当前 115/115）
-node scripts/test.mjs            # 核心 155（18 文件）+ 媒体 351（23 文件）= 506 项（离线，不触网）
-node docs/client-tests/run.mjs   # Web Client 14 套无 DOM 渲染/交互测试（含 i18n 一致性、脱敏/无障碍、状态竞态回归）
+node scripts/check.mjs           # 全部 JS 语法检查（当前 119/119）
+node scripts/test.mjs            # 核心 164（21 文件）+ 媒体 351（23 文件）= 515 项（离线，不触网）
+node docs/client-tests/run.mjs   # Web Client 15 套无 DOM 渲染/交互测试（含 i18n 一致性、脱敏/无障碍、状态竞态与额度百分比回归）
 node scripts/voice-test.mjs      # 实时语音脚本 21 passed + 1 skipped（依赖已齐全时跳过缺依赖用例）
 node scripts/verify-pack.mjs     # npm pack --dry-run 校验：必需文件齐全、无本地/密钥文件混入
 node scripts/probe.mjs           # 可选：实机探针；默认零成本（仅 GET /models），付费需 --paid --yes
